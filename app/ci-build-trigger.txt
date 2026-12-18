@@ -1,1 +1,1 @@
-CI trigger after normalizing Samsung drawable names. Retry build attempt 2.
+Retry APK build after removing duplicate library-owned attrs and generating debug.keystore.
