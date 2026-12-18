@@ -139,14 +139,6 @@
     <attr name="behavior_halfExpandedRatio" format="float|reference" />
     <attr name="behavior_hideable" format="boolean" />
     <attr name="behavior_overlapTop" format="dimension" />
-    <attr name="behavior_saveFlags">
-        <flag name="peekHeight" value="0x1" />
-        <flag name="fitToContents" value="0x2" />
-        <flag name="hideable" value="0x4" />
-        <flag name="skipCollapsed" value="0x8" />
-        <flag name="all" value="-1" />
-        <flag name="none" value="0" />
-    </attr>
     <attr name="behavior_significantVelocityThreshold" format="dimension" />
     <attr name="behavior_skipCollapsed" format="boolean" />
     <attr name="blendSrc" format="reference" />
@@ -213,10 +205,6 @@
         <enum name="center" value="1" />
     </attr>
     <attr name="carousel_backwardTransition" format="reference" />
-    <attr name="carousel_emptyViewsBehavior">
-        <enum name="invisible" value="4" />
-        <enum name="gone" value="8" />
-    </attr>
     <attr name="carousel_firstView" format="reference" />
     <attr name="carousel_forwardTransition" format="reference" />
     <attr name="carousel_infinite" format="boolean" />
@@ -244,11 +232,6 @@
     <attr name="checkedIconSize" format="dimension" />
     <attr name="checkedIconTint" format="color" />
     <attr name="checkedIconVisible" format="boolean" />
-    <attr name="checkedState">
-        <enum name="unchecked" value="0" />
-        <enum name="checked" value="1" />
-        <enum name="indeterminate" value="2" />
-    </attr>
     <attr name="checkedTextViewStyle" format="reference" />
     <attr name="chipBackgroundColor" format="color" />
     <attr name="chipCornerRadius" format="dimension" />
@@ -299,18 +282,6 @@
     <attr name="collapseContentDescription" format="string" />
     <attr name="collapseIcon" format="reference" />
     <attr name="collapsedSize" format="dimension" />
-    <attr name="collapsedTitleGravity">
-        <flag name="top" value="0x30" />
-        <flag name="bottom" value="0x50" />
-        <flag name="left" value="0x3" />
-        <flag name="right" value="0x5" />
-        <flag name="center_vertical" value="0x10" />
-        <flag name="fill_vertical" value="0x70" />
-        <flag name="center_horizontal" value="0x1" />
-        <flag name="center" value="0x11" />
-        <flag name="start" value="0x800003" />
-        <flag name="end" value="0x800005" />
-    </attr>
     <attr name="collapsedTitleTextAppearance" format="reference" />
     <attr name="collapsedTitleTextColor" format="color|reference" />
     <attr name="collapsingToolbarLayoutLargeSize" format="reference" />
@@ -423,10 +394,6 @@
         <enum name="rounded" value="0" />
         <enum name="cut" value="1" />
     </attr>
-    <attr name="cornerFamilyTopLeft">
-        <enum name="rounded" value="0" />
-        <enum name="cut" value="1" />
-    </attr>
     <attr name="cornerFamilyTopRight">
         <enum name="rounded" value="0" />
         <enum name="cut" value="1" />
@@ -520,15 +487,6 @@
     <attr name="dimViewColor" format="reference" />
     <attr name="dimViewColorAtFullScreen" format="reference" />
     <attr name="disableDependentsState" format="boolean" />
-    <attr name="displayOptions">
-        <flag name="none" value="0" />
-        <flag name="useLogo" value="0x1" />
-        <flag name="showHome" value="0x2" />
-        <flag name="homeAsUp" value="0x4" />
-        <flag name="showTitle" value="0x8" />
-        <flag name="showCustom" value="0x10" />
-        <flag name="disableHome" value="0x20" />
-    </attr>
     <attr name="displayedLabelHideInterval" format="integer" />
     <attr name="displayedLabelInterval" format="integer" />
     <attr name="displayedStepCount" format="integer" />
@@ -569,14 +527,6 @@
     <attr name="drawableSize" format="dimension" />
     <attr name="drawableStartCompat" format="reference" />
     <attr name="drawableTint" format="color" />
-    <attr name="drawableTintMode">
-        <enum name="src_over" value="3" />
-        <enum name="src_in" value="5" />
-        <enum name="src_atop" value="9" />
-        <enum name="multiply" value="14" />
-        <enum name="screen" value="15" />
-        <enum name="add" value="16" />
-    </attr>
     <attr name="drawableTopCompat" format="reference" />
     <attr name="drawerArrowStyle" format="reference" />
     <attr name="drawerLayoutCornerSize" format="dimension" />
@@ -678,10 +628,6 @@
     <attr name="extendedTitleTextAppearance" format="reference" />
     <attr name="extraMultilineHeightEnabled" format="boolean" />
     <attr name="fabAlignmentModeEndMargin" format="dimension" />
-    <attr name="fabAnchorMode">
-        <enum name="embed" value="0" />
-        <enum name="cradle" value="1" />
-    </attr>
     <attr name="fabAnimationMode">
         <enum name="scale" value="0" />
         <enum name="slide" value="1" />
@@ -786,9 +732,6 @@
     <attr name="fontProviderAuthority" format="string" />
     <attr name="fontProviderCerts" format="reference" />
     <attr name="fontProviderFallbackQuery" format="string" />
-    <attr name="fontProviderFetchTimeout" format="integer">
-        <enum name="forever" value="-1" />
-    </attr>
     <attr name="fontProviderPackage" format="string" />
     <attr name="fontProviderQuery" format="string" />
     <attr name="fontProviderSystemFontFamily" format="string" />
@@ -824,12 +767,6 @@
     <attr name="helperTextEnabled" format="boolean" />
     <attr name="helperTextTextAppearance" format="reference" />
     <attr name="helperTextTextColor" format="color" />
-    <attr name="hideAnimationBehavior">
-        <enum name="none" value="0" />
-        <enum name="outward" value="1" />
-        <enum name="inward" value="2" />
-        <enum name="escape" value="3" />
-    </attr>
     <attr name="hideDisplayedStepInterval" format="integer" />
     <attr name="hideMotionSpec" format="reference" />
     <attr name="hideNavigationIcon" format="boolean" />
@@ -887,12 +824,6 @@
         <enum name="right" value="1" />
     </attr>
     <attr name="indicatorColor" format="color|reference" />
-    <attr name="indicatorDirectionLinear">
-        <enum name="leftToRight" value="0" />
-        <enum name="rightToLeft" value="1" />
-        <enum name="startToEnd" value="2" />
-        <enum name="endToStart" value="3" />
-    </attr>
     <attr name="indicatorInset" format="dimension" />
     <attr name="indicatorSize" format="dimension" />
     <attr name="indicatorTrackGapSize" format="dimension" />
@@ -1097,15 +1028,6 @@
     <attr name="layout_goneMarginRight" format="dimension" />
     <attr name="layout_goneMarginStart" format="dimension" />
     <attr name="layout_goneMarginTop" format="dimension" />
-    <attr name="layout_insetEdge">
-        <enum name="none" value="0x0" />
-        <enum name="top" value="0x30" />
-        <enum name="bottom" value="0x50" />
-        <enum name="left" value="0x3" />
-        <enum name="right" value="0x5" />
-        <enum name="start" value="0x800003" />
-        <enum name="end" value="0x800005" />
-    </attr>
     <attr name="layout_keyline" format="integer" />
     <attr name="layout_marginBaseline" format="dimension" />
     <attr name="layout_optimizationLevel">
@@ -1123,10 +1045,6 @@
         <flag name="cache_measures" value="256" />
         <flag name="dependency_ordering" value="512" />
         <flag name="grouping" value="1024" />
-    </attr>
-    <attr name="layout_scrollEffect">
-        <enum name="none" value="0" />
-        <enum name="compress" value="1" />
     </attr>
     <attr name="layout_scrollInterpolator" format="reference" />
     <attr name="layout_wrapBehaviorInParent">
@@ -1184,11 +1102,6 @@
     <attr name="lottie_loop" format="boolean" />
     <attr name="lottie_progress" format="float" />
     <attr name="lottie_rawRes" format="reference" />
-    <attr name="lottie_renderMode">
-        <enum name="automatic" value="0" />
-        <enum name="hardware" value="1" />
-        <enum name="software" value="2" />
-    </attr>
     <attr name="lottie_repeatCount" format="integer" />
     <attr name="lottie_speed" format="float" />
     <attr name="lottie_url" format="string" />
@@ -1336,15 +1249,6 @@
     <attr name="motionEffect_translationX" format="dimension" />
     <attr name="motionEffect_translationY" format="dimension" />
     <attr name="motionEffect_viewTransition" format="reference" />
-    <attr name="motionInterpolator" format="string|reference">
-        <enum name="easeInOut" value="0" />
-        <enum name="easeIn" value="1" />
-        <enum name="easeOut" value="2" />
-        <enum name="linear" value="3" />
-        <enum name="bounce" value="4" />
-        <enum name="overshoot" value="5" />
-        <enum name="anticipate" value="6" />
-    </attr>
     <attr name="motionPath" format="string">
         <enum name="linear" value="0" />
         <enum name="arc" value="1" />
@@ -1378,18 +1282,6 @@
     <attr name="normalBarResource" format="reference" />
     <attr name="number" format="integer" />
     <attr name="numberOfSteps" format="integer" />
-    <attr name="numericModifiers">
-        <flag name="META" value="0x10000" />
-        <flag name="CTRL" value="0x1000" />
-        <flag name="ALT" value="0x2" />
-        <flag name="SHIFT" value="0x1" />
-        <flag name="SYM" value="0x4" />
-        <flag name="FUNCTION" value="0x8" />
-    </attr>
-    <attr name="offsetAlignmentMode">
-        <enum name="edge" value="0" />
-        <enum name="legacy" value="1" />
-    </attr>
     <attr name="onCross" format="string" />
     <attr name="onHide" format="boolean" />
     <attr name="onNegativeCross" format="string" />
@@ -1757,12 +1649,6 @@
     <attr name="splitMinWidth" format="dimension" />
     <attr name="splitRatio" format="float" />
     <attr name="splitTrack" format="boolean" />
-    <attr name="springBoundary">
-        <flag name="overshoot" value="0" />
-        <flag name="bounceStart" value="1" />
-        <flag name="bounceEnd" value="2" />
-        <flag name="bounceBoth" value="3" />
-    </attr>
     <attr name="springDamping" format="float" />
     <attr name="springMass" format="float" />
     <attr name="springStiffness" format="float" />
@@ -1784,13 +1670,6 @@
         <enum name="centerInside" value="6" />
     </attr>
     <attr name="startIconTint" format="color" />
-    <attr name="startIconTintMode">
-        <enum name="src_over" value="3" />
-        <enum name="src_in" value="5" />
-        <enum name="src_atop" value="9" />
-        <enum name="multiply" value="14" />
-        <enum name="screen" value="15" />
-    </attr>
     <attr name="stateLabels" format="string" />
     <attr name="state_above_anchor" format="boolean" />
     <attr name="state_collapsed" format="boolean" />
@@ -1856,11 +1735,6 @@
     </attr>
     <attr name="tabIndicator" format="reference" />
     <attr name="tabIndicatorAnimationDuration" format="integer" />
-    <attr name="tabIndicatorAnimationMode">
-        <enum name="linear" value="0" />
-        <enum name="elastic" value="1" />
-        <enum name="fade" value="2" />
-    </attr>
     <attr name="tabIndicatorColor" format="color" />
     <attr name="tabIndicatorFullWidth" format="boolean" />
     <attr name="tabIndicatorHeight" format="dimension" />
@@ -2064,28 +1938,12 @@
     <attr name="trackCornerRadius" format="dimension" />
     <attr name="trackDecoration" format="reference" />
     <attr name="trackDecorationTint" format="color" />
-    <attr name="trackDecorationTintMode">
-        <enum name="src_over" value="3" />
-        <enum name="src_in" value="5" />
-        <enum name="src_atop" value="9" />
-        <enum name="multiply" value="14" />
-        <enum name="screen" value="15" />
-        <enum name="add" value="16" />
-    </attr>
     <attr name="trackDrawable" format="reference" />
     <attr name="trackHeight" format="dimension" />
     <attr name="trackInsideCornerSize" format="dimension" />
     <attr name="trackStopIndicatorSize" format="dimension" />
     <attr name="trackThickness" format="dimension" />
     <attr name="trackTint" format="color" />
-    <attr name="trackTintMode">
-        <enum name="src_over" value="3" />
-        <enum name="src_in" value="5" />
-        <enum name="src_atop" value="9" />
-        <enum name="multiply" value="14" />
-        <enum name="screen" value="15" />
-        <enum name="add" value="16" />
-    </attr>
     <attr name="transformPivotTarget" format="reference" />
     <attr name="transitionDisable" format="boolean" />
     <attr name="transitionEasing" format="string">
