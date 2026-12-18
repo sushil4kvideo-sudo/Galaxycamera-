@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Point
 import android.graphics.RectF
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -33,6 +34,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewStub
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -126,19 +128,40 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     private var currentZoom: Float = 1.0f
     private var isFrontCamera: Boolean = false
     private var isSurfaceReady: Boolean = false
+    private var cameraOpenInFlight: Boolean = false
+    private var cameraPreviewReady: Boolean = false
+    private var lastCameraRequestId: String? = null
+    private var lastCameraRequestMode: ShootingMode? = null
+    private var lastCameraRequestSurface: Surface? = null
+    private var cameraOpenTimeoutRunnable: Runnable? = null
+    private var pendingVideoStartAfterAudioPermission: Boolean = false
     private var isRecording: Boolean = false
     private var isRecordingPaused: Boolean = false
     private var latestMediaUri: Uri? = null
     private var activeTimer: CountDownTimer? = null
     private var panoCaptureRunnable: Runnable? = null
 
-    private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        if (results[Manifest.permission.CAMERA] == true) {
+    // Camera permission is the only permission required to open the photo preview.
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
             openActiveCameraIfReady()
         } else {
-            showToast("Camera permission is required")
+            showToast("Camera permission is required to use the camera")
+        }
+    }
+
+    // Ask for microphone access only when the user first starts a video recording.
+    private val audioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (pendingVideoStartAfterAudioPermission) {
+            pendingVideoStartAfterAudioPermission = false
+            if (!granted) {
+                showToast("Microphone access denied. Video will be recorded without audio.")
+            }
+            startRecordingInternal()
         }
     }
 
@@ -175,7 +198,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             startupStage = "Loading the latest gallery thumbnail"
             loadLatestGalleryThumb()
 
-            startupStage = "Checking camera and microphone permissions"
+            startupStage = "Checking camera permission"
             ensurePermissions()
         } catch (error: Throwable) {
             if (error is ThreadDeath || error is VirtualMachineError) throw error
@@ -195,6 +218,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
             appendLine("Android API: ${android.os.Build.VERSION.SDK_INT}")
             appendLine("Package: $packageName")
+            appendLine("Display / window bounds: ${windowMetricsSummary()}")
             appendLine()
             appendLine(error.stackTraceToString())
         }
@@ -267,17 +291,69 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     private fun enableFullscreen() {
+        // This is a full-screen camera activity, not a floating/dialog window. Explicitly
+        // request the complete display bounds so a compatibility-sized activity window cannot
+        // leave the camera controls compressed into the upper-left portion of the display.
+        window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+        window.setLayout(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT
+        )
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.BLACK
-        window.navigationBarColor = Color.BLACK
+        window.navigationBarColor = Color.TRANSPARENT
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.statusBars())
+        controller.hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
+    @Suppress("DEPRECATION")
+    private fun windowMetricsSummary(): String {
+        val realDisplaySize = Point()
+        runCatching { windowManager.defaultDisplay.getRealSize(realDisplaySize) }
+        val metrics = resources.displayMetrics
+        val decor = window.decorView
+        val currentBounds = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            runCatching { windowManager.currentWindowMetrics.bounds.toShortString() }.getOrDefault("unavailable")
+        } else {
+            "unavailable"
+        }
+        return "physicalDisplay=${realDisplaySize.x}x${realDisplaySize.y}, " +
+            "resourcePixels=${metrics.widthPixels}x${metrics.heightPixels}, " +
+            "density=${metrics.density}, screenDp=${resources.configuration.screenWidthDp}x${resources.configuration.screenHeightDp}, " +
+            "windowBounds=$currentBounds, decor=${decor.width}x${decor.height}, " +
+            "content=${if (::rootLayout.isInitialized) rootLayout.width else 0}x${if (::rootLayout.isInitialized) rootLayout.height else 0}"
+    }
+
+    private fun logWindowBounds(stage: String) {
+        rootLayout.post {
+            val summary = windowMetricsSummary()
+            android.util.Log.i("GalaxyCameraWindow", "$stage: $summary")
+            val realDisplaySize = Point()
+            runCatching { windowManager.defaultDisplay.getRealSize(realDisplaySize) }
+            if (realDisplaySize.x > 0 && rootLayout.width < realDisplaySize.x * 0.9f) {
+                android.util.Log.w(
+                    "GalaxyCameraWindow",
+                    "Camera root is narrower than the physical display. Verify display compatibility / one-handed window mode. $summary"
+                )
+            }
+        }
+    }
+
     private fun bindViews() {
         rootLayout = findViewById(R.id.base_layout)
+        rootLayout.layoutParams = rootLayout.layoutParams.apply {
+            width = WindowManager.LayoutParams.MATCH_PARENT
+            height = WindowManager.LayoutParams.MATCH_PARENT
+        }
+        logWindowBounds("Camera UI bound")
         previewSurfaceView = findViewById(R.id.camera_preview)
         cameraPausingView = findViewById(R.id.CameraPausingView)
         cameraPausingView?.visibility = View.GONE
@@ -311,11 +387,21 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         previewSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 isSurfaceReady = true
+                logWindowBounds("Preview surface created")
                 openActiveCameraIfReady()
             }
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                if (width > 0 && height > 0 && !cameraPreviewReady) {
+                    openActiveCameraIfReady()
+                }
+            }
+
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 isSurfaceReady = false
+                cameraOpenInFlight = false
+                cameraPreviewReady = false
+                cancelCameraOpenWatchdog()
                 cameraPausingView?.visibility = View.GONE
                 engine.closeCamera()
             }
@@ -506,15 +592,8 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     private fun ensurePermissions() {
-        val missing = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            missing.add(Manifest.permission.CAMERA)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            missing.add(Manifest.permission.RECORD_AUDIO)
-        }
-        if (missing.isNotEmpty()) {
-            permissionLauncher.launch(missing.toTypedArray())
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         } else {
             openActiveCameraIfReady()
         }
@@ -524,11 +603,51 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         return if (front) discovery.findDefaultFrontCameraId() else discovery.findDefaultBackCameraId()
     }
 
-    private fun openActiveCameraIfReady() {
+    private fun cancelCameraOpenWatchdog() {
+        cameraOpenTimeoutRunnable?.let(mainHandler::removeCallbacks)
+        cameraOpenTimeoutRunnable = null
+    }
+
+    private fun startCameraOpenWatchdog(cameraId: String, mode: ShootingMode, surface: Surface) {
+        cancelCameraOpenWatchdog()
+        val timeout = Runnable {
+            if (cameraOpenInFlight && !cameraPreviewReady &&
+                lastCameraRequestId == cameraId &&
+                lastCameraRequestMode == mode &&
+                lastCameraRequestSurface === surface
+            ) {
+                cameraOpenInFlight = false
+                cameraPausingView?.visibility = View.GONE
+                showStartupFailure(
+                    "Waiting for Camera2 preview",
+                    IllegalStateException(
+                        "Camera HAL did not complete preview startup within 15 seconds. " +
+                            "cameraId=$cameraId, mode=$mode, surfaceValid=${surface.isValid}\n" +
+                            windowMetricsSummary()
+                    )
+                )
+            }
+        }
+        cameraOpenTimeoutRunnable = timeout
+        mainHandler.postDelayed(timeout, 15_000L)
+    }
+
+    private fun openActiveCameraIfReady(force: Boolean = false) {
         if (!isSurfaceReady) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             return
         }
+
+        val surface = previewSurfaceView.holder.surface
+        if (!surface.isValid) return
+
+        val sameRequest = lastCameraRequestId == currentCameraId &&
+            lastCameraRequestMode == currentMode &&
+            lastCameraRequestSurface === surface
+        if (!force && sameRequest && (cameraOpenInFlight || cameraPreviewReady)) {
+            return
+        }
+
         val ratio = aspectRatioFloat(prefs.aspectRatio)
         val rot = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             display?.rotation ?: 0
@@ -536,15 +655,31 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             @Suppress("DEPRECATION")
             windowManager.defaultDisplay.rotation
         }
+
+        cameraOpenInFlight = true
+        cameraPreviewReady = false
+        lastCameraRequestId = currentCameraId
+        lastCameraRequestMode = currentMode
+        lastCameraRequestSurface = surface
         cameraPausingView?.visibility = View.VISIBLE
-        engine.openCamera(
-            cameraId = currentCameraId,
-            surface = previewSurfaceView.holder.surface,
-            targetRatio = ratio,
-            mode = currentMode,
-            displayRotation = rot,
-            initialZoom = currentZoom
-        )
+        startCameraOpenWatchdog(currentCameraId, currentMode, surface)
+
+        try {
+            engine.openCamera(
+                cameraId = currentCameraId,
+                surface = surface,
+                targetRatio = ratio,
+                mode = currentMode,
+                displayRotation = rot,
+                initialZoom = currentZoom
+            )
+        } catch (error: Throwable) {
+            if (error is ThreadDeath || error is VirtualMachineError) throw error
+            cameraOpenInFlight = false
+            cameraPausingView?.visibility = View.GONE
+            cancelCameraOpenWatchdog()
+            showStartupFailure("Requesting camera preview", error)
+        }
     }
 
     private fun selectShootingMode(mode: ShootingMode) {
@@ -680,6 +815,18 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     private fun startRecording() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (!pendingVideoStartAfterAudioPermission) {
+                pendingVideoStartAfterAudioPermission = true
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            return
+        }
+        startRecordingInternal()
+    }
+
+    private fun startRecordingInternal() {
+        if (isRecording) return
         val hasAudio = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         soundPlayer.playRecordStart(prefs.shutterSoundEnabled)
@@ -837,9 +984,16 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                 keyScreenController.bindHardwareProfile(profile)
                 applyPreviewAspectRatio()
                 refreshOverlayPreferences()
+                cameraOpenInFlight = false
+                cameraPreviewReady = true
+                cancelCameraOpenWatchdog()
                 cameraPausingView?.visibility = View.GONE
+                logWindowBounds("Camera preview ready")
             } catch (error: Throwable) {
                 if (error is ThreadDeath || error is VirtualMachineError) throw error
+                cameraOpenInFlight = false
+                cameraPreviewReady = false
+                cancelCameraOpenWatchdog()
                 android.util.Log.e("GalaxyCameraStartup", "Camera-open UI binding failed", error)
                 showStartupFailure("Binding the detected camera to the UI", error)
             }
@@ -848,8 +1002,12 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     override fun onCameraError(message: String) {
         mainHandler.post {
+            cameraOpenInFlight = false
+            cameraPreviewReady = false
+            cancelCameraOpenWatchdog()
             cameraPausingView?.visibility = View.GONE
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            android.util.Log.e("GalaxyCameraStartup", message)
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -955,6 +1113,10 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         sensorManager?.unregisterListener(this)
         activeTimer?.cancel()
         if (isRecording) stopRecording()
+        cameraOpenInFlight = false
+        cameraPreviewReady = false
+        cancelCameraOpenWatchdog()
+        cameraPausingView?.visibility = View.GONE
         engine.closeCamera()
     }
 
