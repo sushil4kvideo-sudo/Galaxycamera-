@@ -6,17 +6,25 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Restore Samsung Camera Android resources
+    types: [ completed ]
+    branches: [ main ]
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -39,8 +47,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Keep test diagnostics, but do not prevent a successfully compiled APK
-      # from being uploaded when a Robolectric test fails independently.
       - name: Run unit & Robolectric tests (non-blocking)
         continue-on-error: true
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
