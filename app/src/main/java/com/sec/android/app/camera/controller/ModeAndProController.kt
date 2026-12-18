@@ -107,9 +107,9 @@ class ModeAndProController(
             ShootingMode.MORE -> return
         }
 
-        val view = runCatching {
-            LayoutInflater.from(context).inflate(layoutRes, shootingModeLayer, false)
-        }.getOrNull() ?: return
+        // Do not silently keep the previous Photo layer if a selected mode's XML fails
+        // to inflate. Let MainActivity capture the real error on its Crash Log screen.
+        val view = LayoutInflater.from(context).inflate(layoutRes, shootingModeLayer, false)
 
         shootingModeLayer.addView(view)
         currentModeView = view
