@@ -1,1 +1,1 @@
-CI trigger after normalizing original Samsung drawable resource names. This file is not packaged into the APK.
+CI trigger after normalizing Samsung drawable names. Retry build attempt 2.
