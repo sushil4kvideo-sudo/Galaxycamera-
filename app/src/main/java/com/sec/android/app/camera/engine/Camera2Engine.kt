@@ -110,6 +110,7 @@ class Camera2Engine(
         runCatching { backgroundThread?.join(500) }
         backgroundThread = null
         backgroundHandler = null
+        runCatching { sessionExecutor.shutdownNow() }
     }
 
     @SuppressLint("MissingPermission")
@@ -246,12 +247,32 @@ class Camera2Engine(
             3
         ).apply {
             setOnImageAvailableListener({ reader ->
-                val img = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-                val buf = img.planes[0].buffer
-                val bytes = ByteArray(buf.remaining())
-                buf.get(bytes)
-                img.close()
-                listener?.onStillCaptured(bytes, activeMode == ShootingMode.NIGHT)
+                val image = try {
+                    reader.acquireLatestImage()
+                } catch (error: Throwable) {
+                    rethrowIfFatal(error)
+                    notifyCameraError("Could not read the captured photo", error)
+                    null
+                } ?: return@setOnImageAvailableListener
+
+                try {
+                    val buffer = image.planes.firstOrNull()?.buffer
+                    if (buffer == null) {
+                        notifyCameraError("Camera returned an empty JPEG frame")
+                    } else {
+                        val bytes = ByteArray(buffer.remaining())
+                        buffer.get(bytes)
+                        runCatching { listener?.onStillCaptured(bytes, activeMode == ShootingMode.NIGHT) }
+                            .onFailure { error ->
+                                android.util.Log.e("GalaxyCameraEngine", "Photo callback failed", error)
+                            }
+                    }
+                } catch (error: Throwable) {
+                    rethrowIfFatal(error)
+                    notifyCameraError("Failed to process the captured photo", error)
+                } finally {
+                    runCatching { image.close() }
+                }
             }, backgroundHandler)
         }
 
@@ -261,13 +282,25 @@ class Camera2Engine(
             if (rawSize != null) {
                 rawReader = ImageReader.newInstance(rawSize.width, rawSize.height, ImageFormat.RAW_SENSOR, 2).apply {
                     setOnImageAvailableListener({ reader ->
-                        val img = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-                        val chars = activeCharacteristics
-                        val res = lastRawResult
-                        if (chars != null && res != null) {
-                            listener?.onRawCaptured(img, chars, res)
+                        val image = try {
+                            reader.acquireLatestImage()
+                        } catch (error: Throwable) {
+                            rethrowIfFatal(error)
+                            notifyCameraError("Could not read the RAW capture", error)
+                            null
+                        } ?: return@setOnImageAvailableListener
+                        try {
+                            val characteristics = activeCharacteristics
+                            val result = lastRawResult
+                            if (characteristics != null && result != null) {
+                                runCatching { listener?.onRawCaptured(image, characteristics, result) }
+                                    .onFailure { error ->
+                                        android.util.Log.e("GalaxyCameraEngine", "RAW callback failed", error)
+                                    }
+                            }
+                        } finally {
+                            runCatching { image.close() }
                         }
-                        img.close()
                     }, backgroundHandler)
                 }
             }
@@ -278,9 +311,21 @@ class Camera2Engine(
         if (mode == ShootingMode.PRO || mode == ShootingMode.PRO_VIDEO || mode == ShootingMode.PANORAMA) {
             yuvReader = ImageReader.newInstance(320, 240, ImageFormat.YUV_420_888, 2).apply {
                 setOnImageAvailableListener({ reader ->
-                    val img = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-                    processYuvFrame(img)
-                    img.close()
+                    val image = try {
+                        reader.acquireLatestImage()
+                    } catch (error: Throwable) {
+                        rethrowIfFatal(error)
+                        notifyCameraError("Could not read the camera analysis frame", error)
+                        null
+                    } ?: return@setOnImageAvailableListener
+                    try {
+                        processYuvFrame(image)
+                    } catch (error: Throwable) {
+                        rethrowIfFatal(error)
+                        android.util.Log.e("GalaxyCameraEngine", "YUV analysis frame failed", error)
+                    } finally {
+                        runCatching { image.close() }
+                    }
                 }, backgroundHandler)
             }
         } else {
@@ -335,7 +380,11 @@ class Camera2Engine(
                         return
                     }
                     captureSession = session
-                    updateRepeatingRequest()
+                    if (!updateRepeatingRequest()) {
+                        runCatching { session.close() }
+                        captureSession = null
+                        return
+                    }
                     if (requestId == openGeneration.get()) {
                         runCatching { listener?.onCameraOpened(profile, previewSize) }
                             .onFailure { callbackError ->
@@ -501,13 +550,22 @@ class Camera2Engine(
         }
     }
 
-    private fun updateRepeatingRequest() {
-        val session = captureSession ?: return
-        val builder = previewBuilder ?: return
-        val profile = activeProfile ?: return
-        applyCommonParameters(builder, profile)
-        runCatching {
+    private fun updateRepeatingRequest(): Boolean {
+        val session = captureSession ?: return false
+        val builder = previewBuilder ?: return false
+        val profile = activeProfile ?: return false
+        return try {
+            applyCommonParameters(builder, profile)
             session.setRepeatingRequest(builder.build(), repeatingCallback, backgroundHandler)
+            true
+        } catch (error: Throwable) {
+            rethrowIfFatal(error)
+            notifyCameraError(
+                error.message?.takeIf { it.isNotBlank() }
+                    ?: "Camera preview request was rejected by the device",
+                error
+            )
+            false
         }
     }
 
@@ -517,19 +575,27 @@ class Camera2Engine(
             request: CaptureRequest,
             result: TotalCaptureResult
         ) {
-            val faces = result.get(CaptureResult.STATISTICS_FACES)
-            val sensorRect = activeCharacteristics?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
-            if (faces != null && sensorRect != null && sensorRect.width() > 0 && sensorRect.height() > 0) {
-                val mapped = faces.map { face ->
-                    val b = face.bounds
-                    RectF(
-                        b.left.toFloat() / sensorRect.width(),
-                        b.top.toFloat() / sensorRect.height(),
-                        b.right.toFloat() / sensorRect.width(),
-                        b.bottom.toFloat() / sensorRect.height()
-                    )
+            try {
+                val faces = result.get(CaptureResult.STATISTICS_FACES)
+                val sensorRect = activeCharacteristics?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+                if (faces != null && sensorRect != null && sensorRect.width() > 0 && sensorRect.height() > 0) {
+                    val mapped = faces.map { face ->
+                        val bounds = face.bounds
+                        RectF(
+                            bounds.left.toFloat() / sensorRect.width(),
+                            bounds.top.toFloat() / sensorRect.height(),
+                            bounds.right.toFloat() / sensorRect.width(),
+                            bounds.bottom.toFloat() / sensorRect.height()
+                        )
+                    }
+                    runCatching { listener?.onFacesDetected(mapped) }
+                        .onFailure { error ->
+                            android.util.Log.e("GalaxyCameraEngine", "Face detection callback failed", error)
+                        }
                 }
-                listener?.onFacesDetected(mapped)
+            } catch (error: Throwable) {
+                rethrowIfFatal(error)
+                android.util.Log.e("GalaxyCameraEngine", "Capture result processing failed", error)
             }
         }
     }
