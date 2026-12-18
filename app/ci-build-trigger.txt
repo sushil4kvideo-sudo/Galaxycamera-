@@ -1,1 +1,1 @@
-Retry APK build after removing duplicate library-owned attrs and generating debug.keystore.
+Retry APK build after second batch of dependency-owned Android attrs was removed.
