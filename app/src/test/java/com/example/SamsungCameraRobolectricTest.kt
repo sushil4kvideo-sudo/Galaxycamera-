@@ -82,6 +82,8 @@ class SamsungCameraRobolectricTest {
             R.layout.menu_video_resolution_chooser_menu,
             R.layout.menu_effects_filter_list,
             R.layout.camera_setting_root,
+            R.layout.sesl_preference,
+            R.layout.sesl_preference_switch,
             R.layout.about_camera_layout,
         )
 
@@ -115,6 +117,19 @@ class SamsungCameraRobolectricTest {
             2,
             (item as android.view.ViewGroup).childCount
         )
+    }
+
+    @Test
+    fun `settings preference rows inflate with Samsung theme attributes resolved`() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val themed = ContextThemeWrapper(base, R.style.AppCompat_SettingTheme)
+        val inflater = LayoutInflater.from(themed)
+
+        listOf(R.layout.sesl_preference, R.layout.sesl_preference_switch).forEach { layout ->
+            val parent = android.widget.FrameLayout(themed)
+            val view = inflater.inflate(layout, parent, false)
+            assertNotNull("Samsung preference row failed to inflate: $layout", view)
+        }
     }
 
     @Test
