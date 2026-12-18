@@ -669,13 +669,28 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             menuController.showMoreModes()
             return
         }
-        if (isRecording) stopRecording()
-        currentMode = mode
-        prefs.lastShootingMode = mode
-        keyScreenController.setSelectedMode(mode)
-        modeController.showMode(mode, engine.activeProfile)
-        applyPreviewAspectRatio()
-        openActiveCameraIfReady()
+        if (mode == currentMode && cameraPreviewReady) {
+            keyScreenController.setSelectedMode(mode)
+            return
+        }
+
+        CrashReportStore.recordEvent(this, "Mode switch requested: ${currentMode.id} -> ${mode.id}")
+        try {
+            if (isRecording) stopRecording()
+            currentMode = mode
+            prefs.lastShootingMode = mode
+
+            keyScreenController.setSelectedMode(mode)
+            modeController.showMode(mode, engine.activeProfile)
+            applyPreviewAspectRatio()
+            openActiveCameraIfReady(force = true)
+
+            CrashReportStore.recordEvent(this, "Mode switch UI applied: ${mode.id}")
+        } catch (error: Throwable) {
+            if (error is ThreadDeath || error is VirtualMachineError) throw error
+            CrashReportStore.recordEvent(this, "Mode switch failed: ${mode.id}: ${error.message}")
+            showStartupFailure("Switching camera mode to ${mode.id}", error)
+        }
     }
 
     private fun switchToLens(lens: DiscoveredLens) {
