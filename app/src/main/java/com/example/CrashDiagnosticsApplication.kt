@@ -173,12 +173,11 @@ object CrashReportStore {
     }
 
     private fun exitReasonName(reason: Int): String = when (reason) {
-        1 -> "OTHER"
-        2 -> "FREEZER"
-        3 -> "JAVA_CRASH"
-        4 -> "NATIVE_CRASH"
-        5 -> "ANR"
-        6 -> "INITIALIZATION_FAILURE"
+        3 -> "LOW_MEMORY"
+        4 -> "JAVA_CRASH"
+        5 -> "NATIVE_CRASH"
+        6 -> "ANR"
+        7 -> "INITIALIZATION_FAILURE"
         else -> "REASON_$reason"
     }
 
@@ -232,7 +231,7 @@ object CrashReportStore {
             if (newest.timestamp <= previousTimestamp) return
 
             preferences.edit().putLong(LAST_EXIT_TIMESTAMP, newest.timestamp).commit()
-            val abnormal = newest.reason == 3 || newest.reason == 4 || newest.reason == 5 || newest.reason == 6
+            val abnormal = newest.reason == 4 || newest.reason == 5 || newest.reason == 6 || newest.reason == 7
             if (abnormal) {
                 recordSystemExit(
                     context = context,
