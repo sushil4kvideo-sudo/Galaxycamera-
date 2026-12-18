@@ -8,6 +8,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.sec.android.app.camera.data.AspectRatio
 import com.sec.android.app.camera.data.CameraPreferences
 import com.sec.android.app.camera.data.ShootingMode
+import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensShortcutButton
+import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensShortcutListView
 import com.sec.android.app.camera.engine.CameraDiscoveryManager
 import com.sec.android.app.camera.setting.CameraSettingActivity
 import com.sec.android.app.camera.setting.aboutpage.AboutCameraActivity
@@ -88,6 +90,31 @@ class SamsungCameraRobolectricTest {
             val view = inflater.inflate(resId, container, true)
             assertNotNull("Failed to inflate layout $resId", view)
         }
+    }
+
+    @Test
+    fun `zoom lens shortcut inflates as one RecyclerView item with its merge children attached`() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val themed = ContextThemeWrapper(base, R.style.AppCompat_ListTheme_FullScreen_Black)
+        val parent = ZoomLensShortcutListView(themed)
+
+        // RecyclerView uses attachToRoot=false for ViewHolder creation. The item layout must
+        // therefore have a real root, not <merge>, and that root must be the RelativeLayout
+        // that understands the children’s layout_centerInParent attributes.
+        val item = LayoutInflater.from(themed).inflate(
+            R.layout.key_screen_zoom_shortcut_button,
+            parent,
+            false
+        )
+
+        assertTrue("Expected ZoomLensShortcutButton root", item is ZoomLensShortcutButton)
+        assertNotNull("Zoom shortcut button missing from item root", item.findViewById<View>(R.id.button))
+        assertNotNull("Zoom shortcut blur background missing from item root", item.findViewById<View>(R.id.partial_blur_bg))
+        assertEquals(
+            "A ViewHolder must own exactly one root item",
+            1,
+            (item as android.view.ViewGroup).childCount
+        )
     }
 
     @Test
