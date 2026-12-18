@@ -517,7 +517,18 @@ class KeyScreenController(
                     if (isSelected) R.color.pro_button_text_active else R.color.shooting_mode_text_color
                 )
             )
-            holder.btn.setOnClickListener { onClick(mode) }
+
+            // The Samsung row contains a second, full-ratio text button layered over the
+            // standard label. Both are real clickable Button subclasses; wiring only the first
+            // leaves taps landing on the top layer with no action, so Photo appears stuck.
+            val selectMode = View.OnClickListener {
+                CrashReportStore.recordEvent(context, "Mode row selected: ${mode.id}")
+                onClick(mode)
+            }
+            holder.btn.setOnClickListener(selectMode)
+            holder.itemView.findViewById<View>(R.id.shooting_mode_item_button_full)
+                ?.setOnClickListener(selectMode)
+            holder.itemView.setOnClickListener(selectMode)
         }
 
         override fun getItemCount(): Int = items.size
