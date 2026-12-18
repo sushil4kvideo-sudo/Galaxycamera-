@@ -213,6 +213,22 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
      * Keep startup exceptions visible instead of letting the splash screen disappear into a
      * silent process crash. The report is deliberately generated from the real exception.
      */
+    /**
+     * Camera2 callbacks can arrive after Activity.onPause/onDestroy. Never let late callbacks
+     * touch detached views or uninitialized controllers on the main thread.
+     */
+    private fun postUiSafely(operation: String, action: () -> Unit) {
+        mainHandler.post {
+            if (isFinishing || isDestroyed) return@post
+            try {
+                action()
+            } catch (error: Throwable) {
+                if (error is ThreadDeath || error is VirtualMachineError) throw error
+                android.util.Log.e("GalaxyCameraUi", "$operation failed", error)
+            }
+        }
+    }
+
     private fun showStartupFailure(stage: String, error: Throwable) {
         startupFailed = true
         cameraOpenInFlight = false
@@ -671,7 +687,9 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         lastCameraRequestId = currentCameraId
         lastCameraRequestMode = currentMode
         lastCameraRequestSurface = surface
-        cameraPausingView?.visibility = View.VISIBLE
+        // Keep the camera controls visible while the HAL initializes. The old full-screen
+        // pausing graphic looked like an app splash/crash screen on non-Samsung devices.
+        cameraPausingView?.visibility = View.GONE
         startCameraOpenWatchdog(currentCameraId, currentMode, surface)
 
         try {
@@ -1020,7 +1038,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     override fun onCameraError(message: String) {
-        mainHandler.post {
+        postUiSafely("Camera error display") {
             cameraOpenInFlight = false
             cameraPreviewReady = false
             cancelCameraOpenWatchdog()
@@ -1053,24 +1071,30 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     override fun onHistogramUpdated(bins: IntArray) {
-        mainHandler.post { modeController.onHistogramBins(bins) }
+        postUiSafely("Histogram update") {
+            if (::modeController.isInitialized) modeController.onHistogramBins(bins)
+        }
     }
 
     override fun onFacesDetected(normalizedFaces: List<RectF>) {
-        mainHandler.post {
+        postUiSafely("Face detection update") {
             faceGroupView?.updateNormalizedFaces(normalizedFaces)
-            modeController.onFacesDetected(normalizedFaces)
+            if (::modeController.isInitialized) modeController.onFacesDetected(normalizedFaces)
         }
     }
 
     override fun onFocusStateChanged(locked: Boolean, success: Boolean) {
-        mainHandler.post { keyScreenController.indicatorView.setAeAfLocked(locked) }
+        postUiSafely("Focus state update") {
+            if (::keyScreenController.isInitialized) {
+                keyScreenController.indicatorView.setAeAfLocked(locked)
+            }
+        }
     }
 
     override fun onRecordingStarted() = Unit
 
     override fun onRecordingStopped(savedUri: Uri?) {
-        mainHandler.post {
+        postUiSafely("Recording completion update") {
             if (savedUri != null) {
                 latestMediaUri = savedUri
                 loadLatestGalleryThumb()
@@ -1080,7 +1104,9 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     override fun onZoomMapFrame(bitmap: Bitmap) {
-        mainHandler.post { modeController.onZoomChanged(currentZoom, bitmap) }
+        postUiSafely("Zoom map frame update") {
+            if (::modeController.isInitialized) modeController.onZoomChanged(currentZoom, bitmap)
+        }
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
