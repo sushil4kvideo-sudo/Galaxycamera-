@@ -1,1 +1,0 @@
-Restore the original Samsung Camera resource tree into app/src/main/res.
