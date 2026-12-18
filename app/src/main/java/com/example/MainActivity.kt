@@ -30,6 +30,7 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -128,6 +129,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     private var currentZoom: Float = 1.0f
     private var isFrontCamera: Boolean = false
     private var isSurfaceReady: Boolean = false
+    private var startupFailed: Boolean = false
     private var cameraOpenInFlight: Boolean = false
     private var cameraPreviewReady: Boolean = false
     private var lastCameraRequestId: String? = null
@@ -212,6 +214,14 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
      * silent process crash. The report is deliberately generated from the real exception.
      */
     private fun showStartupFailure(stage: String, error: Throwable) {
+        startupFailed = true
+        cameraOpenInFlight = false
+        cameraPreviewReady = false
+        cancelCameraOpenWatchdog()
+        cameraPausingView?.visibility = View.GONE
+        if (::engine.isInitialized) {
+            runCatching { engine.closeCamera() }
+        }
         val report = buildString {
             appendLine("Galaxy Camera startup failure")
             appendLine("Stage: $stage")
@@ -1096,6 +1106,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     override fun onResume() {
         super.onResume()
+        if (startupFailed) return
         try {
             accelerometer?.let { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
             keyScreenController.refreshQuickSettings()
@@ -1122,6 +1133,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     override fun onDestroy() {
         super.onDestroy()
+        cancelCameraOpenWatchdog()
         engine.stopThread()
         soundPlayer.release()
         ioExecutor.shutdownNow()
