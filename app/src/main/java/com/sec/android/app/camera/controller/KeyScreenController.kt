@@ -154,7 +154,60 @@ class KeyScreenController(
 
     private fun setupShootingModeList() {
         shootingModeList.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+        shootingModeList.clipToPadding = false
+        val modeSpacing = (6f * context.resources.displayMetrics.density).toInt()
+        shootingModeList.addItemDecoration(object : RecyclerView.ItemDecoration() {
+            override fun getItemOffsets(
+                outRect: android.graphics.Rect,
+                view: View,
+                parent: RecyclerView,
+                state: RecyclerView.State
+            ) {
+                outRect.left = modeSpacing
+                outRect.right = modeSpacing
+            }
+        })
+        shootingModeList.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            centerModeBarWhenAllItemsFit()
+        }
         reloadShootingModeBar()
+    }
+
+    /**
+     * The source camera UI assumes a wider viewport. With wrap-content labels the RecyclerView
+     * naturally packs all modes against the left edge. Center the entire row on phone-sized
+     * viewports, while preserving normal horizontal scrolling when the user pins many modes.
+     */
+    private fun centerModeBarWhenAllItemsFit() {
+        shootingModeList.post {
+            val itemCount = shootingModeList.adapter?.itemCount ?: return@post
+            if (itemCount == 0) return@post
+
+            if (shootingModeList.childCount != itemCount) {
+                if (shootingModeList.paddingLeft != 0 || shootingModeList.paddingRight != 0) {
+                    shootingModeList.setPadding(0, shootingModeList.paddingTop, 0, shootingModeList.paddingBottom)
+                }
+                return@post
+            }
+
+            var contentWidth = 0
+            val layoutManager = shootingModeList.layoutManager ?: return@post
+            for (index in 0 until shootingModeList.childCount) {
+                val child = shootingModeList.getChildAt(index) ?: continue
+                contentWidth += layoutManager.getDecoratedMeasuredWidth(child)
+            }
+
+            val availableWidth = shootingModeList.width - shootingModeList.paddingLeft - shootingModeList.paddingRight
+            val sidePadding = ((availableWidth - contentWidth) / 2).coerceAtLeast(0)
+            if (shootingModeList.paddingLeft != sidePadding || shootingModeList.paddingRight != sidePadding) {
+                shootingModeList.setPadding(
+                    sidePadding,
+                    shootingModeList.paddingTop,
+                    sidePadding,
+                    shootingModeList.paddingBottom
+                )
+            }
+        }
     }
 
     fun reloadShootingModeBar() {
@@ -167,6 +220,7 @@ class KeyScreenController(
         shootingModeList.adapter = ShootingModeBarAdapter(displayedModes) { mode ->
             callback?.onModeSelected(mode)
         }
+        centerModeBarWhenAllItemsFit()
     }
 
     fun setSelectedMode(mode: ShootingMode) {
