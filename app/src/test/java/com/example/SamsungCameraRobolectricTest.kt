@@ -111,8 +111,8 @@ class SamsungCameraRobolectricTest {
         assertNotNull("Zoom shortcut button missing from item root", item.findViewById<View>(R.id.button))
         assertNotNull("Zoom shortcut blur background missing from item root", item.findViewById<View>(R.id.partial_blur_bg))
         assertEquals(
-            "A ViewHolder must own exactly one root item",
-            1,
+            "The single item root should contain the blur background and one zoom button",
+            2,
             (item as android.view.ViewGroup).childCount
         )
     }
