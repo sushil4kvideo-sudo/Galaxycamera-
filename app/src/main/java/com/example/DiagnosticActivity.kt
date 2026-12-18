@@ -25,6 +25,10 @@ import androidx.core.view.WindowInsetsControllerCompat
  */
 class DiagnosticActivity : Activity() {
 
+    companion object {
+        const val EXTRA_RUN_CAMERA = "com.aistudio.samsungcamera.portkx.EXTRA_RUN_CAMERA_FROM_DIAGNOSTICS"
+    }
+
     private lateinit var reportView: TextView
     private lateinit var statusView: TextView
 
@@ -184,6 +188,7 @@ class DiagnosticActivity : Activity() {
     private fun runCamera() {
         CrashReportStore.recordEvent(this, "RUN CAMERA pressed; handing off to camera Activity")
         val intent = Intent(this, MainActivity::class.java).apply {
+            putExtra(EXTRA_RUN_CAMERA, true)
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         startActivity(intent)
