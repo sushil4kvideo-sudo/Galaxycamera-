@@ -759,7 +759,7 @@ class Camera2Engine(
             val profile = activeProfile
             val surface = previewSurface
             if (profile != null && surface != null && cameraDevice != null) {
-                createPreviewSession(profile, Size(1440, 1080))
+                createPreviewSession(profile, Size(1440, 1080), requestId = openGeneration.get())
             }
         }
     }
