@@ -120,6 +120,26 @@ class SamsungCameraRobolectricTest {
     }
 
     @Test
+    fun `photo mode and intelligent scan controls inflate without Samsung device theme`() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val themed = ContextThemeWrapper(base, R.style.AppCompat_ListTheme_FullScreen_Black)
+        val parent = android.widget.FrameLayout(themed)
+
+        val photoMode = LayoutInflater.from(themed).inflate(
+            R.layout.shooting_mode_photo,
+            parent,
+            false
+        )
+
+        assertNotNull("Photo mode layout did not inflate", photoMode)
+        assertNotNull("Intelligent photo controls missing", photoMode.findViewById<View>(R.id.intelligent_view))
+        assertNotNull(
+            "Photo scan button did not inflate with the One UI animator",
+            photoMode.findViewById<View>(R.id.scan_button)
+        )
+    }
+
+    @Test
     fun `settings preference rows inflate with Samsung theme attributes resolved`() {
         val base = ApplicationProvider.getApplicationContext<Context>()
         val themed = ContextThemeWrapper(base, R.style.AppCompat_SettingTheme)
