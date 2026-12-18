@@ -31,6 +31,7 @@ import android.util.Range
 import android.util.Rational
 import android.util.Size
 import android.view.Surface
+import com.example.CrashReportStore
 import com.sec.android.app.camera.data.CameraHardwareProfile
 import com.sec.android.app.camera.data.CameraPreferences
 import com.sec.android.app.camera.data.FlashMode
@@ -122,6 +123,7 @@ class Camera2Engine(
         displayRotation: Int,
         initialZoom: Float = 1.0f,
     ) {
+        CrashReportStore.recordEvent(context, "Camera2 open requested: cameraId=$cameraId mode=$mode targetRatio=$targetRatio")
         val requestId = openGeneration.incrementAndGet()
         startThread()
         val handler = backgroundHandler
@@ -141,12 +143,14 @@ class Camera2Engine(
                     return@post
                 }
 
+                CrashReportStore.recordEvent(context, "Camera2 discovery started for cameraId=$cameraId")
                 val profile = discovery.getProfile(cameraId)
                 if (profile == null) {
                     notifyCameraError("Camera characteristics unavailable for camera $cameraId")
                     return@post
                 }
 
+                CrashReportStore.recordEvent(context, "Camera2 profile ready: cameraId=$cameraId, rear=${!profile.isFront}, maxPhotoMp=${profile.maxMegapixels}")
                 activeCameraId = cameraId
                 activeProfile = profile
                 activeCharacteristics = cameraManager.getCameraCharacteristics(cameraId)
@@ -166,6 +170,7 @@ class Camera2Engine(
                 // ImageReader creation is device/HAL dependent. Keep it inside this guarded
                 // request so an unsupported size cannot terminate Camera2EngineThread.
                 setupReaders(profile, captureSize, mode)
+                CrashReportStore.recordEvent(context, "ImageReaders created: jpeg=${captureSize.width}x${captureSize.height}, mode=$mode")
                 if (requestId != openGeneration.get()) {
                     closeCameraInternal()
                     return@post
@@ -173,6 +178,7 @@ class Camera2Engine(
 
                 cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
                     override fun onOpened(camera: CameraDevice) {
+                        CrashReportStore.recordEvent(context, "CameraDevice.onOpened: cameraId=$cameraId, request=$requestId")
                         if (requestId != openGeneration.get() || !surface.isValid) {
                             camera.close()
                             return
@@ -189,6 +195,7 @@ class Camera2Engine(
                     }
 
                     override fun onDisconnected(camera: CameraDevice) {
+                        CrashReportStore.recordEvent(context, "CameraDevice.onDisconnected: cameraId=$cameraId")
                         runCatching { camera.close() }
                         if (requestId == openGeneration.get()) {
                             cameraDevice = null
@@ -198,6 +205,7 @@ class Camera2Engine(
                     }
 
                     override fun onError(camera: CameraDevice, error: Int) {
+                        CrashReportStore.recordEvent(context, "CameraDevice.onError: cameraId=$cameraId error=$error")
                         runCatching { camera.close() }
                         if (requestId == openGeneration.get()) {
                             cameraDevice = null
@@ -224,6 +232,7 @@ class Camera2Engine(
     }
 
     private fun notifyCameraError(message: String, error: Throwable? = null) {
+        CrashReportStore.recordEvent(context, "Camera2 error: $message")
         if (error != null) {
             android.util.Log.e("GalaxyCameraEngine", message, error)
         } else {
@@ -380,6 +389,7 @@ class Camera2Engine(
                         return
                     }
                     captureSession = session
+                    CrashReportStore.recordEvent(context, "CameraCaptureSession configured for cameraId=$activeCameraId")
                     if (!updateRepeatingRequest()) {
                         runCatching { session.close() }
                         captureSession = null
@@ -395,6 +405,7 @@ class Camera2Engine(
                 }
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
+                    CrashReportStore.recordEvent(context, "CameraCaptureSession.onConfigureFailed cameraId=$activeCameraId includeAux=$includeAux")
                     runCatching { session.close() }
                     if (requestId != openGeneration.get()) return
                     if (includeAux && (rawReader != null || yuvReader != null)) {
