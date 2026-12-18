@@ -1,0 +1,84 @@
+name: Normalize Samsung resource filenames
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/normalize-samsung-resources.trigger"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  normalize-resources:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Rename invalid decompiled drawable files and repair references
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("app/src/main")
+          drawable_dir = source / "res" / "drawable"
+          renamed = 0
+          references_updated = 0
+
+          # Apktool emits synthetic animation drawable filenames beginning with '$'.
+          # Android resource filenames must use lowercase letters, digits and underscores.
+          for old_path in sorted(drawable_dir.glob("$*.xml")):
+              new_path = old_path.with_name(old_path.name[1:])
+              if new_path.exists():
+                  raise SystemExit(f"Refusing to overwrite existing resource: {new_path}")
+              old_path.rename(new_path)
+              renamed += 1
+
+          # These synthetic filenames are referenced by other vector/animated-vector XMLs.
+          for xml_path in source.rglob("*.xml"):
+              content = xml_path.read_text(encoding="utf-8")
+              updated = content.replace("@drawable/$", "@drawable/")
+              if updated != content:
+                  xml_path.write_text(updated, encoding="utf-8")
+                  references_updated += 1
+
+          print(f"Renamed drawable resources: {renamed}")
+          print(f"XML files with repaired drawable references: {references_updated}")
+          if renamed == 0:
+              print("No invalid '$' drawable names remained.")
+          PY
+
+      - name: Validate Android resource filenames and references
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find app/src/main/res/drawable -maxdepth 1 -type f -name '$*.xml' -print -quit | grep -q .; then
+            echo "Invalid dollar-prefixed drawable filenames remain."
+            exit 1
+          fi
+          if grep -R -n --include='*.xml' -F '@drawable/$' app/src/main; then
+            echo "Invalid drawable references remain."
+            exit 1
+          fi
+          test -f app/src/main/res/drawable/indicator_vst_off_on__7.xml
+
+      - name: Commit normalized Android resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A app/src/main
+          if git diff --cached --quiet; then
+            echo "Resource filenames are already normalized."
+            exit 0
+          fi
+          git commit -m "Normalize Samsung drawable resource filenames [skip ci]"
+          git push origin HEAD:main
