@@ -994,13 +994,24 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     override fun onCameraError(message: String) {
         postUiSafely("Camera error display") {
+            val failedDuringStartup = cameraOpenInFlight || !cameraPreviewReady
             cameraOpenInFlight = false
             cameraPreviewReady = false
             cancelCameraOpenWatchdog()
             cameraPausingView?.visibility = View.GONE
-            CrashReportStore.recordEvent(this, "Camera2 reported non-fatal error: $message")
+            CrashReportStore.recordEvent(this, "Camera2 reported ${if (failedDuringStartup) "startup" else "runtime"} error: $message")
             android.util.Log.e("GalaxyCameraStartup", message)
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+            if (failedDuringStartup) {
+                // Camera2 can fail via an error callback instead of an uncaught exception.
+                // Persist that failure and return to the same copyable diagnostics screen.
+                showStartupFailure(
+                    "Camera2 initialization",
+                    IllegalStateException(message)
+                )
+            } else {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
