@@ -40,6 +40,10 @@ class DiagnosticActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // A native Camera/HAL process death may not invoke the Java uncaught-exception handler.
+        // Query Android's process-exit history whenever the diagnostic screen becomes visible.
+        CrashReportStore.inspectPreviousProcessExit(this)
+        CrashReportStore.recordEvent(this, "Crash Log screen resumed")
         if (::reportView.isInitialized) refreshReport()
     }
 
@@ -186,12 +190,20 @@ class DiagnosticActivity : Activity() {
     }
 
     private fun runCamera() {
-        CrashReportStore.recordEvent(this, "RUN CAMERA pressed; handing off to camera Activity")
+        CrashReportStore.recordEvent(this, "RUN CAMERA pressed; handing off to isolated camera process")
         val intent = Intent(this, MainActivity::class.java).apply {
             putExtra(EXTRA_RUN_CAMERA, true)
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
-        startActivity(intent)
-        finish()
+        try {
+            startActivity(intent)
+            // Keep this permission-free diagnostics Activity underneath the camera Activity.
+            // If the :camera process dies, Android reveals this screen and the latest exit reason
+            // is collected in onResume().
+        } catch (error: Throwable) {
+            if (error is ThreadDeath || error is VirtualMachineError) throw error
+            CrashReportStore.recordHandledFailure(this, "Launching camera Activity", error)
+            refreshReport()
+        }
     }
 }
