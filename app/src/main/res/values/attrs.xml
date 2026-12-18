@@ -154,16 +154,6 @@
     <attr name="bottomSheetDialogTheme" format="reference" />
     <attr name="bottomSheetDragHandleStyle" format="reference" />
     <attr name="bottomSheetStyle" format="reference" />
-    <attr name="boxBackgroundColor" format="color" />
-    <attr name="boxCollapsedPaddingTop" format="dimension" />
-    <attr name="boxCornerRadiusBottomEnd" format="dimension" />
-    <attr name="boxCornerRadiusBottomStart" format="dimension" />
-    <attr name="boxCornerRadiusTopEnd" format="dimension" />
-    <attr name="boxCornerRadiusTopStart" format="dimension" />
-    <attr name="boxStrokeColor" format="color" />
-    <attr name="boxStrokeErrorColor" format="color" />
-    <attr name="boxStrokeWidth" format="dimension" />
-    <attr name="boxStrokeWidthFocused" format="dimension" />
     <attr name="brightness" format="float" />
     <attr name="buttonBarButtonStyle" format="reference" />
     <attr name="buttonBarNegativeButtonColor" format="color|reference" />
@@ -383,12 +373,6 @@
     <attr name="cornerSizeBottomRight" format="dimension|fraction" />
     <attr name="cornerSizeTopLeft" format="dimension|fraction" />
     <attr name="cornerSizeTopRight" format="dimension|fraction" />
-    <attr name="counterEnabled" format="boolean" />
-    <attr name="counterMaxLength" format="integer" />
-    <attr name="counterOverflowTextAppearance" format="reference" />
-    <attr name="counterOverflowTextColor" format="reference" />
-    <attr name="counterTextAppearance" format="reference" />
-    <attr name="counterTextColor" format="reference" />
     <attr name="crossfade" format="float" />
     <attr name="csCircleColor" format="color" />
     <attr name="csCircleFill" format="color" />
@@ -419,8 +403,6 @@
     <attr name="csStartAngle" format="float" />
     <attr name="csUseCustomRadii" format="boolean" />
     <attr name="currentState" format="reference" />
-    <attr name="cursorColor" format="color" />
-    <attr name="cursorErrorColor" format="color" />
     <attr name="curveFit">
         <enum name="spline" value="0" />
         <enum name="linear" value="1" />
@@ -510,7 +492,6 @@
     <attr name="drawerArrowStyle" format="reference" />
     <attr name="drawerLayoutCornerSize" format="dimension" />
     <attr name="drawerLayoutStyle" format="reference" />
-    <attr name="dropDownBackgroundTint" format="color" />
     <attr name="dropDownListViewStyle" format="reference" />
     <attr name="dropdownListPreferredItemHeight" format="dimension" />
     <attr name="dropdownPreferenceStyle" format="reference" />
@@ -531,29 +512,16 @@
     <attr name="enableEdgeToEdge" format="boolean" />
     <attr name="enableScrollTransition" format="boolean" />
     <attr name="enabled" format="boolean" />
-    <attr name="endIconCheckable" format="boolean" />
-    <attr name="endIconContentDescription" format="string" />
-    <attr name="endIconDrawable" format="reference" />
-    <attr name="endIconMinSize" format="dimension" />
-    <attr name="endIconTint" format="color" />
     <attr name="enforceMaterialTheme" format="boolean" />
     <attr name="enforceTextAppearance" format="boolean" />
     <attr name="ensureMinTouchTargetSize" format="boolean" />
     <attr name="entries" format="reference" />
     <attr name="entryValues" format="reference" />
     <attr name="errorAccessibilityLabel" format="string" />
-    <attr name="errorAccessibilityLiveRegion" format="integer" />
-    <attr name="errorContentDescription" format="string" />
-    <attr name="errorEnabled" format="boolean" />
-    <attr name="errorIconDrawable" format="reference" />
-    <attr name="errorIconTint" format="reference" />
     <attr name="errorShown" format="boolean" />
-    <attr name="errorTextAppearance" format="reference" />
-    <attr name="errorTextColor" format="color" />
     <attr name="excludePaddingFromMaxWidth" format="boolean" />
     <attr name="expandActivityOverflowButtonDrawable" format="reference" />
     <attr name="expanded" format="boolean" />
-    <attr name="expandedHintEnabled" format="boolean" />
     <attr name="expandedTitleMargin" format="dimension" />
     <attr name="expandedTitleMarginBottom" format="dimension" />
     <attr name="expandedTitleMarginEnd" format="dimension" />
@@ -703,10 +671,6 @@
     <attr name="headerTextColor" format="color|reference" />
     <attr name="height" format="dimension" />
     <attr name="heightResId" format="dimension" />
-    <attr name="helperText" format="string" />
-    <attr name="helperTextEnabled" format="boolean" />
-    <attr name="helperTextTextAppearance" format="reference" />
-    <attr name="helperTextTextColor" format="color" />
     <attr name="hideDisplayedStepInterval" format="integer" />
     <attr name="hideMotionSpec" format="reference" />
     <attr name="hideNavigationIcon" format="boolean" />
@@ -714,10 +678,6 @@
     <attr name="hideOnScroll" format="boolean" />
     <attr name="hideStepInterval" format="integer" />
     <attr name="hideTimeOut" format="integer" />
-    <attr name="hintAnimationEnabled" format="boolean" />
-    <attr name="hintEnabled" format="boolean" />
-    <attr name="hintTextAppearance" format="reference" />
-    <attr name="hintTextColor" format="color" />
     <attr name="histogram_bar_width" format="dimension" />
     <attr name="histogram_group_side_margin" format="dimension" />
     <attr name="homeAsUpIndicator" format="reference" />
@@ -1223,17 +1183,6 @@
     <attr name="panelBackground" format="reference" />
     <attr name="panelMenuListTheme" format="reference" />
     <attr name="panelMenuListWidth" format="dimension" />
-    <attr name="passwordToggleContentDescription" format="string" />
-    <attr name="passwordToggleDrawable" format="reference" />
-    <attr name="passwordToggleEnabled" format="boolean" />
-    <attr name="passwordToggleTint" format="color" />
-    <attr name="passwordToggleTintMode">
-        <enum name="src_over" value="3" />
-        <enum name="src_in" value="5" />
-        <enum name="src_atop" value="9" />
-        <enum name="multiply" value="14" />
-        <enum name="screen" value="15" />
-    </attr>
     <attr name="pathMotionArc">
         <enum name="none" value="0" />
         <enum name="startVertical" value="1" />
@@ -1258,9 +1207,6 @@
         <enum name="parent" value="0" />
     </attr>
     <attr name="placeholderActivityName" format="string" />
-    <attr name="placeholderText" format="string" />
-    <attr name="placeholderTextAppearance" format="reference" />
-    <attr name="placeholderTextColor" format="color" />
     <attr name="placeholder_emptyVisibility">
         <enum name="visible" value="0" />
         <enum name="invisible" value="4" />
@@ -1301,9 +1247,6 @@
     <attr name="preferenceScreenStyle" format="reference" />
     <attr name="preferenceStyle" format="reference" />
     <attr name="preferenceTheme" format="reference" />
-    <attr name="prefixText" format="string" />
-    <attr name="prefixTextAppearance" format="reference" />
-    <attr name="prefixTextColor" format="color" />
     <attr name="preserveIconSpacing" format="boolean" />
     <attr name="pressedTranslationZ" format="dimension" />
     <attr name="previewLayoutExtraLarge" format="reference" />
@@ -1487,7 +1430,6 @@
         <enum name="mono" value="1" />
     </attr>
     <attr name="setsTag" format="reference" />
-    <attr name="shapeAppearance" format="reference" />
     <attr name="shapeAppearanceCornerExtraLarge" format="reference" />
     <attr name="shapeAppearanceCornerExtraSmall" format="reference" />
     <attr name="shapeAppearanceCornerLarge" format="reference" />
@@ -1495,7 +1437,6 @@
     <attr name="shapeAppearanceCornerSmall" format="reference" />
     <attr name="shapeAppearanceLargeComponent" format="reference" />
     <attr name="shapeAppearanceMediumComponent" format="reference" />
-    <attr name="shapeAppearanceOverlay" format="reference" />
     <attr name="shapeAppearanceSmallComponent" format="reference" />
     <attr name="shapeCornerFamily">
         <enum name="rounded" value="0" />
@@ -1516,10 +1457,6 @@
     <attr name="shrinkMotionSpec" format="reference" />
     <attr name="sideSheetDialogTheme" format="reference" />
     <attr name="sideSheetModalStyle" format="reference" />
-    <attr name="simpleItemLayout" format="reference" />
-    <attr name="simpleItemSelectedColor" format="color" />
-    <attr name="simpleItemSelectedRippleColor" format="color" />
-    <attr name="simpleItems" format="reference" />
     <attr name="singleChoiceItemLayout" format="reference" />
     <attr name="singleLine" format="boolean" />
     <attr name="singleLineTitle" format="boolean" />
@@ -1551,11 +1488,6 @@
     <attr name="srcCompat" format="reference" />
     <attr name="stackFromEnd" format="boolean" />
     <attr name="staggered" format="float" />
-    <attr name="startIconCheckable" format="boolean" />
-    <attr name="startIconContentDescription" format="string" />
-    <attr name="startIconDrawable" format="reference" />
-    <attr name="startIconMinSize" format="dimension" />
-    <attr name="startIconTint" format="color" />
     <attr name="stateLabels" format="string" />
     <attr name="state_above_anchor" format="boolean" />
     <attr name="state_collapsed" format="boolean" />
@@ -1584,9 +1516,6 @@
     <attr name="subtitleTextAppearance" format="reference" />
     <attr name="subtitleTextColor" format="color" />
     <attr name="subtitleTextStyle" format="reference" />
-    <attr name="suffixText" format="string" />
-    <attr name="suffixTextAppearance" format="reference" />
-    <attr name="suffixTextColor" format="color" />
     <attr name="suggestionRowLayout" format="reference" />
     <attr name="summary" format="string" />
     <attr name="summaryOff" format="string" />
@@ -1685,14 +1614,6 @@
     <attr name="textDisplayMaxCount" format="integer" />
     <attr name="textEndPadding" format="dimension" />
     <attr name="textFillColor" format="color" />
-    <attr name="textInputFilledDenseStyle" format="reference" />
-    <attr name="textInputFilledExposedDropdownMenuStyle" format="reference" />
-    <attr name="textInputFilledStyle" format="reference" />
-    <attr name="textInputLayoutFocusedRectEnabled" format="boolean" />
-    <attr name="textInputOutlinedDenseStyle" format="reference" />
-    <attr name="textInputOutlinedExposedDropdownMenuStyle" format="reference" />
-    <attr name="textInputOutlinedStyle" format="reference" />
-    <attr name="textInputStyle" format="reference" />
     <attr name="textLabels" format="reference" />
     <attr name="textLocale" format="string" />
     <attr name="textOutlineColor" format="color" />
