@@ -227,7 +227,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                 setPadding(dp(10), dp(10), dp(10), dp(10))
             }
             val scroll = android.widget.ScrollView(this).apply {
-                addView(details, android.widget.ScrollView.LayoutParams(
+                addView(details, android.widget.FrameLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT
                 ))
