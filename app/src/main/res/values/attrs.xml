@@ -1,0 +1,424 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <attr name="CircleStyle">
+        <enum name="round" value="0" />
+    </attr>
+    <attr name="ConfirmButtonStringResId" format="string" />
+    <attr name="actionOverflowBottomMenuStyle" format="reference" />
+    <attr name="activityAction" format="string" />
+    <attr name="activityName" format="string" />
+    <attr name="alwaysExpand" format="boolean" />
+    <attr name="applyFloatingItemBackgroundBlur" format="boolean" />
+    <attr name="audioInputMaxValue" format="integer" />
+    <attr name="audioLevelDrawable" format="reference" />
+    <attr name="backgroundCornerRadius" format="dimension" />
+    <attr name="backgroundLeft" format="reference" />
+    <attr name="backgroundResId" format="reference" />
+    <attr name="backgroundRight" format="reference" />
+    <attr name="bottomBackground" format="reference" />
+    <attr name="bottomMargin" format="dimension" />
+    <attr name="buttonBarNegativeButtonColor" format="color|reference" />
+    <attr name="buttonCornerRadius" format="dimension" />
+    <attr name="buttonResId" format="reference" />
+    <attr name="buttonSize" format="reference">
+        <enum name="standard" value="0" />
+        <enum name="wide" value="1" />
+        <enum name="icon_only" value="2" />
+    </attr>
+    <attr name="buttonTintColor" format="color|reference" />
+    <attr name="checkMarkGravity">
+        <flag name="left" value="0x3" />
+        <flag name="right" value="0x5" />
+        <flag name="start" value="0x800003" />
+        <flag name="end" value="0x800005" />
+    </attr>
+    <attr name="choiceButton1StringResId" format="string" />
+    <attr name="choiceButton2StringResId" format="string" />
+    <attr name="circleCrop" format="boolean" />
+    <attr name="circleDotSize" format="dimension" />
+    <attr name="circleDotSrc" format="reference" />
+    <attr name="clearTop" format="boolean" />
+    <attr name="colorScheme" format="reference">
+        <enum name="dark" value="0" />
+        <enum name="light" value="1" />
+        <enum name="auto" value="2" />
+    </attr>
+    <attr name="configureCoverScreen2x2" format="string" />
+    <attr name="configureHomeScreen2x2" format="string" />
+    <attr name="configureLockScreen" format="string" />
+    <attr name="csCircleColor" format="color" />
+    <attr name="csCircleFill" format="color" />
+    <attr name="csCircleGridMediumColor" format="color" />
+    <attr name="csCircleGridSmallColor" format="color" />
+    <attr name="csCircleProgressColor" format="color" />
+    <attr name="csCircleStrokeWidth" format="dimension" />
+    <attr name="csCircleXRadius" format="dimension" />
+    <attr name="csCircleYRadius" format="dimension" />
+    <attr name="csEndAngle" format="float" />
+    <attr name="csFirstPointerColor" format="color" />
+    <attr name="csFirstPointerHaloColor" format="color" />
+    <attr name="csHideProgressWhenEmpty" format="boolean" />
+    <attr name="csIconWidth" format="dimension" />
+    <attr name="csLockEnabled" format="boolean" />
+    <attr name="csMaintainEqualCircle" format="boolean" />
+    <attr name="csMax" format="integer" />
+    <attr name="csMiddleColor" format="color" />
+    <attr name="csMoveOutsideCircle" format="boolean" />
+    <attr name="csPointerAlphaOnTouch" format="integer" />
+    <attr name="csPointerAngle" format="float" />
+    <attr name="csPointerHaloBorderWidth" format="dimension" />
+    <attr name="csPointerHaloWidth" format="dimension" />
+    <attr name="csPointerStrokeWidth" format="dimension" />
+    <attr name="csProgress" format="integer" />
+    <attr name="csSecondPointerColor" format="color" />
+    <attr name="csSecondPointerHaloColor" format="color" />
+    <attr name="csStartAngle" format="float" />
+    <attr name="csUseCustomRadii" format="boolean" />
+    <attr name="dateTimeMode" format="boolean" />
+    <attr name="dayNumberDisabledAlpha" format="integer" />
+    <attr name="dayNumberTextColor" format="color|reference" />
+    <attr name="dayTextColor" format="color|reference" />
+    <attr name="descriptionColorResId" format="color|reference" />
+    <attr name="descriptionStringResId" format="string|reference" />
+    <attr name="dimViewColor" format="reference" />
+    <attr name="dimViewColorAtFullScreen" format="reference" />
+    <attr name="displayedLabelHideInterval" format="integer" />
+    <attr name="displayedLabelInterval" format="integer" />
+    <attr name="displayedStepCount" format="integer" />
+    <attr name="dragBlockImage" format="reference" />
+    <attr name="dragBlockImageBorderless" format="reference" />
+    <attr name="dynamicSize" format="boolean" />
+    <attr name="emptyHeight" format="dimension" />
+    <attr name="enableScrollTransition" format="boolean" />
+    <attr name="excludePaddingFromMaxWidth" format="boolean" />
+    <attr name="extendedSubtitleTextAppearance" format="reference" />
+    <attr name="extendedTitleEnabled" format="boolean" />
+    <attr name="extendedTitleTextAppearance" format="reference" />
+    <attr name="faceRectType" format="integer" />
+    <attr name="featuredWidget" format="integer">
+        <flag name="tiny" value="0x1" />
+        <flag name="small" value="0x2" />
+        <flag name="wideSmall" value="0x4" />
+        <flag name="medium" value="0x8" />
+        <flag name="large" value="0x10" />
+        <flag name="extraLarge" value="0x20" />
+        <flag name="extraLargeLong" value="0x40" />
+    </attr>
+    <attr name="fill" format="boolean" />
+    <attr name="finishPrimaryWithSecondary" format="boolean" />
+    <attr name="finishSecondaryWithPrimary" format="boolean" />
+    <attr name="glance_isTopLevelLayout" format="boolean" />
+    <attr name="headerTextColor" format="color|reference" />
+    <attr name="heightResId" format="dimension" />
+    <attr name="hideDisplayedStepInterval" format="integer" />
+    <attr name="hideStepInterval" format="integer" />
+    <attr name="hideTimeOut" format="integer" />
+    <attr name="histogram_bar_width" format="dimension" />
+    <attr name="histogram_group_side_margin" format="dimension" />
+    <attr name="horizontalProgressLayout" format="reference" />
+    <attr name="horizontal_start_offset" format="dimension" />
+    <attr name="iconResId" format="reference" />
+    <attr name="ignoreRemoveSystemTopInset" format="boolean" />
+    <attr name="imageAspectRatio" format="float" />
+    <attr name="imageAspectRatioAdjust">
+        <enum name="none" value="0" />
+        <enum name="adjust_width" value="1" />
+        <enum name="adjust_height" value="2" />
+    </attr>
+    <attr name="indexViewHandlePosition">
+        <enum name="left" value="0" />
+        <enum name="right" value="1" />
+    </attr>
+    <attr name="initialLayoutExtraLarge" format="reference" />
+    <attr name="initialLayoutExtraLargeLong" format="reference" />
+    <attr name="initialLayoutLarge" format="reference" />
+    <attr name="initialLayoutMedium" format="reference" />
+    <attr name="initialLayoutSmall" format="reference" />
+    <attr name="initialLayoutTiny" format="reference" />
+    <attr name="initialLayoutWideSmall" format="reference" />
+    <attr name="internalMaxHeight" format="dimension" />
+    <attr name="internalMaxWidth" format="dimension" />
+    <attr name="internalMinHeight" format="dimension" />
+    <attr name="internalMinWidth" format="dimension" />
+    <attr name="isCustomTitle" format="boolean" />
+    <attr name="isDotVisible" format="boolean" />
+    <attr name="itemStateListAnimator" format="reference" />
+    <attr name="labels" format="reference" />
+    <attr name="listDividerColor" format="color" />
+    <attr name="listMultiSelectBackground" format="boolean" />
+    <attr name="lockWidgetSize" format="integer">
+        <flag name="tiny" value="0x1" />
+        <flag name="small" value="0x2" />
+        <flag name="wideSmall" value="0x4" />
+        <flag name="medium" value="0x8" />
+        <flag name="large" value="0x10" />
+        <flag name="extraLarge" value="0x20" />
+    </attr>
+    <attr name="mainImageResId" format="reference" />
+    <attr name="max" format="integer" />
+    <attr name="menuIcon" format="reference" />
+    <attr name="menuText" format="string" />
+    <attr name="minDisplayedStepDistance" format="dimension" />
+    <attr name="monotoneInitialLayoutMedium" format="reference" />
+    <attr name="monotoneInitialLayoutSmall" format="reference" />
+    <attr name="monotoneInitialLayoutTiny" format="reference" />
+    <attr name="monotonePreviewLayoutMedium" format="reference" />
+    <attr name="monotonePreviewLayoutSmall" format="reference" />
+    <attr name="monotonePreviewLayoutTiny" format="reference" />
+    <attr name="monotonePreviewSize" format="integer">
+        <flag name="tiny" value="0x1" />
+        <flag name="small" value="0x2" />
+        <flag name="wideSmall" value="0x4" />
+        <flag name="medium" value="0x8" />
+        <flag name="large" value="0x10" />
+        <flag name="extraLarge" value="0x20" />
+        <flag name="extraLargeLong" value="0x40" />
+    </attr>
+    <attr name="monotoneWidgetSize" format="integer">
+        <flag name="tiny" value="0x1" />
+        <flag name="small" value="0x2" />
+        <flag name="wideSmall" value="0x4" />
+        <flag name="medium" value="0x8" />
+        <flag name="large" value="0x10" />
+        <flag name="extraLarge" value="0x20" />
+    </attr>
+    <attr name="needChoiceButton" format="boolean" />
+    <attr name="needCloseButton" format="boolean" />
+    <attr name="needConfirmButton" format="boolean" />
+    <attr name="needCustomBottomMargin" format="boolean" />
+    <attr name="normalBarResource" format="reference" />
+    <attr name="numberOfSteps" format="integer" />
+    <attr name="oneLineHeight" format="dimension" />
+    <attr name="pickerLayoutMode">
+        <enum name="defaultMode" value="0" />
+        <enum name="phoneMode" value="1" />
+        <enum name="multiPaneMode" value="2" />
+    </attr>
+    <attr name="placeholderActivityName" format="string" />
+    <attr name="popupEnterTransition" format="reference" />
+    <attr name="popupExitTransition" format="reference" />
+    <attr name="portraitBottomMarginResId" format="dimension" />
+    <attr name="portraitEndMarginResId" format="dimension" />
+    <attr name="portraitHorizontalBias" format="float" />
+    <attr name="portraitStartMarginResId" format="dimension" />
+    <attr name="portraitTopMarginResId" format="dimension" />
+    <attr name="portraitVerticalBias" format="float" />
+    <attr name="position">
+        <enum name="floating" value="0" />
+        <enum name="atThumb" value="1" />
+        <enum name="aboveThumb" value="2" />
+    </attr>
+    <attr name="preferenceActivityStyle" format="reference" />
+    <attr name="preferenceFragmentPaddingSide" format="dimension" />
+    <attr name="preferenceHeaderPanelStyle" format="reference" />
+    <attr name="preferenceLayoutChild" format="reference" />
+    <attr name="preferenceListStyle" format="reference" />
+    <attr name="preferencePanelStyle" format="reference" />
+    <attr name="previewLayoutExtraLarge" format="reference" />
+    <attr name="previewLayoutExtraLargeLong" format="reference" />
+    <attr name="previewLayoutLarge" format="reference" />
+    <attr name="previewLayoutMedium" format="reference" />
+    <attr name="previewLayoutSmall" format="reference" />
+    <attr name="previewLayoutTiny" format="reference" />
+    <attr name="previewLayoutWideSmall" format="reference" />
+    <attr name="previewRecordReset" format="integer">
+        <flag name="time_set" value="0x1" />
+        <flag name="time_zone" value="0x2" />
+    </attr>
+    <attr name="previewSize" format="integer">
+        <flag name="tiny" value="0x1" />
+        <flag name="small" value="0x2" />
+        <flag name="wideSmall" value="0x4" />
+        <flag name="medium" value="0x8" />
+        <flag name="large" value="0x10" />
+        <flag name="extraLarge" value="0x20" />
+        <flag name="extraLargeLong" value="0x40" />
+    </attr>
+    <attr name="primaryActivityName" format="string" />
+    <attr name="progress" format="float" />
+    <attr name="progressActivatedColor" format="color|reference" />
+    <attr name="progressAnimationDuration" format="integer" />
+    <attr name="progressBarThickness" format="dimension" />
+    <attr name="progressCircleDotColor1" format="color|reference" />
+    <attr name="progressCircleDotColor2" format="color|reference" />
+    <attr name="progressLayout" format="reference" />
+    <attr name="progressNormalColor" format="color|reference" />
+    <attr name="progressbarBgColor" format="color" />
+    <attr name="progressbarColor" format="color" />
+    <attr name="progressbarRoundBorder" format="boolean" />
+    <attr name="rangeBasedDisplayedStepCount" format="boolean" />
+    <attr name="ringtonePreferenceStyle" format="reference" />
+    <attr name="rotationAngle" format="integer" />
+    <attr name="roundedCornerColor" format="color" />
+    <attr name="scopeUris" format="string|reference" />
+    <attr name="searchViewHintTextColor" format="color" />
+    <attr name="searchViewIconColor" format="color" />
+    <attr name="searchViewTextColor" format="color" />
+    <attr name="secondaryActivityAction" format="string" />
+    <attr name="secondaryActivityName" format="string" />
+    <attr name="seekBarDialogPreferenceStyle" format="reference" />
+    <attr name="selectedDayNumberTextColor" format="color|reference" />
+    <attr name="semWidgetFeatures" format="integer" />
+    <attr name="seslApplyBlur" format="boolean" />
+    <attr name="seslBottomBarApplyBlur" format="boolean" />
+    <attr name="seslBottomBarHasIcon" format="boolean" />
+    <attr name="seslCircleModePadding" format="dimension" />
+    <attr name="seslCircleModeStrokeWidth" format="dimension" />
+    <attr name="seslDialogDivderColor" format="color|reference" />
+    <attr name="seslDrawRoundedCorner" format="boolean" />
+    <attr name="seslDrawRoundedCornerColor" format="color" />
+    <attr name="seslDrawerMarginBottom" format="dimension" />
+    <attr name="seslDrawerMarginTop" format="dimension" />
+    <attr name="seslEnableToolbarItemTransition" format="boolean" />
+    <attr name="seslExclusiveCheckable" format="boolean" />
+    <attr name="seslHapticEnabled" format="boolean" />
+    <attr name="seslHeightProportion" format="float" />
+    <attr name="seslHide" format="boolean" />
+    <attr name="seslIsBottomSearchView" format="boolean" />
+    <attr name="seslIsSinglePanel" format="boolean" />
+    <attr name="seslLabelTextAppearance" format="reference" />
+    <attr name="seslLargeTouchAnimator" format="reference" />
+    <attr name="seslLayoutRoundedCorner">
+        <flag name="corner_none" value="0x0" />
+        <flag name="corner_top_left" value="0x1" />
+        <flag name="corner_top_right" value="0x2" />
+        <flag name="corner_bottom_left" value="0x4" />
+        <flag name="corner_bottom_right" value="0x8" />
+        <flag name="corner_all" value="0xf" />
+    </attr>
+    <attr name="seslMediumTouchAnimator" format="reference" />
+    <attr name="seslMenuViewWrapContent" format="boolean" />
+    <attr name="seslNaviMenuItemType">
+        <enum name="none" value="0" />
+        <enum name="checkbox" value="1" />
+    </attr>
+    <attr name="seslPrefContentWidthSize" format="float|dimension" />
+    <attr name="seslPrefDrawerWidthSize" format="float|dimension" />
+    <attr name="seslRecoilColor" format="color" />
+    <attr name="seslRecoilMask" format="reference" />
+    <attr name="seslRecoilRadius" format="dimension" />
+    <attr name="seslResizeOff" format="boolean" />
+    <attr name="seslSearchViewApplyBlur" format="boolean" />
+    <attr name="seslSeekBarMode">
+        <enum name="standard" value="0" />
+        <enum name="warning" value="1" />
+        <enum name="vertical" value="3" />
+        <enum name="split" value="4" />
+        <enum name="expand" value="5" />
+        <enum name="expand_vertical" value="6" />
+        <enum name="circle" value="7" />
+        <enum name="level_bar" value="8" />
+    </attr>
+    <attr name="seslShowToolbarItemBackground" format="boolean" />
+    <attr name="seslSmallTouchAnimator" format="reference" />
+    <attr name="seslSwitchBarBackgroundActivatedColor" format="color" />
+    <attr name="seslSwitchBarBackgroundColor" format="color" />
+    <attr name="seslSwitchBarStyle" format="reference" />
+    <attr name="seslSwitchBarTextActivatedColor" format="color" />
+    <attr name="seslSwitchBarTextColor" format="color" />
+    <attr name="seslTabApplyBlur" format="boolean" />
+    <attr name="seslTabSelectedSideMargin" format="dimension" />
+    <attr name="seslTabSelectedSubTextColor" format="color" />
+    <attr name="seslTabSeparatorMargin" format="dimension" />
+    <attr name="seslTabStyle">
+        <enum name="Main" value="1" />
+        <enum name="Sub" value="2" />
+        <enum name="Custom" value="3" />
+    </attr>
+    <attr name="seslTabSubTextAppearance" format="reference" />
+    <attr name="seslTabSubTextColor" format="color" />
+    <attr name="seslThumbRadius" format="dimension" />
+    <attr name="seslTrackMaxWidth" format="dimension" />
+    <attr name="seslTrackMinWidth" format="dimension" />
+    <attr name="seslUseCustomHeight" format="boolean" />
+    <attr name="seslUseCustomPadding" format="boolean" />
+    <attr name="seslUseCustomWidthForCircleMode" format="boolean" />
+    <attr name="seslUseFloatingToolbar" format="boolean" />
+    <attr name="seslViewType">
+        <enum name="IconLabel" value="1" />
+        <enum name="IconOnly" value="2" />
+        <enum name="labelOnly" value="3" />
+    </attr>
+    <attr name="sesl_progressCircleGradientStyle">
+        <enum name="mono" value="1" />
+    </attr>
+    <attr name="shortcutBarResource" format="reference" />
+    <attr name="showFloatingItemBackground" format="boolean" />
+    <attr name="sleepPicker_horizontalPadding" format="dimension" />
+    <attr name="spinnerDropdownTextColor" format="color|reference" />
+    <attr name="splitLayoutDirection">
+        <enum name="locale" value="0" />
+        <enum name="ltr" value="1" />
+        <enum name="rtl" value="2" />
+    </attr>
+    <attr name="splitMinSmallestWidth" format="dimension" />
+    <attr name="splitMinWidth" format="dimension" />
+    <attr name="splitRatio" format="float" />
+    <attr name="state_expansion_button_expanded" format="boolean" />
+    <attr name="state_expansion_button_floated" format="boolean" />
+    <attr name="sundayTextColor" format="color|reference" />
+    <attr name="supportActionModeOverLay" format="boolean" />
+    <attr name="switchDividerColor" format="color" />
+    <attr name="switchOffStrokeColor" format="color" />
+    <attr name="targetHost" format="integer">
+        <flag name="home" value="0x1" />
+        <flag name="lock_and_aod" value="0x2" />
+        <flag name="cover" value="0x4" />
+        <flag name="edge" value="0x8" />
+        <flag name="dex_home" value="0x10" />
+    </attr>
+    <attr name="textDisplayMaxCount" format="integer" />
+    <attr name="textLabels" format="reference" />
+    <attr name="textStepInterval" format="integer" />
+    <attr name="textStroke" format="boolean" />
+    <attr name="textStrokeColor" format="color" />
+    <attr name="textStrokeWidth" format="float" />
+    <attr name="textViewStroke" format="boolean" />
+    <attr name="textViewStrokeColor" format="color" />
+    <attr name="textViewStrokeWidth" format="integer" />
+    <attr name="themeSwitchStyle" format="reference" />
+    <attr name="threeLineHeight" format="dimension" />
+    <attr name="thumbDrawable" format="reference" />
+    <attr name="thumbFixedDrawable" format="reference" />
+    <attr name="thumbMinHeight" format="dimension" />
+    <attr name="thumbMinWidth" format="dimension" />
+    <attr name="thumbPosition">
+        <enum name="midpoint" value="0" />
+        <enum name="inside" value="1" />
+    </attr>
+    <attr name="tickDistance" format="dimension" />
+    <attr name="tickDivision" format="integer" />
+    <attr name="tickFadingLength" format="dimension" />
+    <attr name="timeLayoutMode">
+        <enum name="defaultMode" value="0" />
+        <enum name="phoneMode" value="1" />
+        <enum name="multiPaneMode" value="2" />
+    </attr>
+    <attr name="titleStringResId" format="string" />
+    <attr name="topBackground" format="reference" />
+    <attr name="topMargin" format="dimension" />
+    <attr name="totalStep" format="integer" />
+    <attr name="touchVertexAreaWidth" format="dimension" />
+    <attr name="trackDrawable" format="reference" />
+    <attr name="tryUseImageResId" format="reference" />
+    <attr name="ttsNight" format="string" />
+    <attr name="twoLineHeight" format="dimension" />
+    <attr name="useDisabledAlpha" format="boolean" />
+    <attr name="useHorizontalProgress" format="boolean" />
+    <attr name="vertical_start_offset" format="dimension" />
+    <attr name="voiceIconSVI" format="reference" />
+    <attr name="widgetSize" format="integer">
+        <flag name="tiny" value="0x1" />
+        <flag name="small" value="0x2" />
+        <flag name="wideSmall" value="0x4" />
+        <flag name="medium" value="0x8" />
+        <flag name="large" value="0x10" />
+        <flag name="extraLarge" value="0x20" />
+    </attr>
+    <attr name="widgetStyle" format="integer">
+        <flag name="colorful" value="0x1" />
+        <flag name="monotone" value="0x2" />
+    </attr>
+    <attr name="widthResId" format="dimension" />
+    <attr name="yesNoPreferenceStyle" format="reference" />
+</resources>

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ensure Samsung SESL Base.V29/V35 AppCompat themes are not bypassed by appcompat AAR's values-v28,
+         and break ?android: <-> ?attr circular references introduced by appcompat AAR's values-v21/v23. -->
+    <style name="Base.Theme.AppCompat" parent="@style/Base.V35.Theme.AppCompat" />
+    <style name="Base.Theme.AppCompat.Light" parent="@style/Base.V35.Theme.AppCompat.Light" />
+
+    <style name="Base.V28.Theme.AppCompat" parent="@style/Base.V26.Theme.AppCompat">
+        <item name="android:dialogCornerRadius">?dialogCornerRadius</item>
+        <item name="actionBarSize">@dimen/sesl_action_bar_default_height</item>
+        <item name="actionBarDivider">@null</item>
+        <item name="actionBarItemBackground">?selectableItemBackgroundBorderless</item>
+        <item name="actionButtonStyle">@style/Widget.AppCompat.ActionButton</item>
+        <item name="actionModeBackground">@drawable/sesl_action_bar_background_dark</item>
+        <item name="actionModeCloseDrawable">@drawable/sesl_ic_cab_done</item>
+        <item name="actionMenuTextAppearance">@style/TextAppearance.AppCompat.Widget.ActionBar.Menu</item>
+        <item name="actionMenuTextColor">@color/sesl_action_menu_text_dark</item>
+        <item name="actionOverflowButtonStyle">@style/Widget.AppCompat.ActionButton.Overflow</item>
+        <item name="homeAsUpIndicator">@drawable/sesl_ic_ab_back_dark</item>
+        <item name="listPreferredItemHeightSmall">@dimen/sesl_list_preferred_item_height_small</item>
+        <item name="textAppearanceLargePopupMenu">@style/TextAppearance.AppCompat.Widget.PopupMenu.Large</item>
+        <item name="textAppearanceSmallPopupMenu">@style/TextAppearance.AppCompat.Widget.PopupMenu.Small</item>
+        <item name="selectableItemBackground">@drawable/sesl_action_bar_item_background</item>
+        <item name="selectableItemBackgroundBorderless">?selectableItemBackground</item>
+        <item name="controlBackground">?selectableItemBackgroundBorderless</item>
+        <item name="borderlessButtonStyle">@style/Widget.AppCompat.Button.Borderless</item>
+        <item name="dividerHorizontal">?android:dividerHorizontal</item>
+        <item name="dividerVertical">?android:dividerVertical</item>
+        <item name="editTextBackground">@drawable/sesl_edit_text_background_dark</item>
+        <item name="editTextColor">?android:textColorPrimary</item>
+        <item name="listChoiceBackgroundIndicator">@drawable/sesl_list_selector_dark</item>
+        <item name="buttonStyle">@style/Widget.AppCompat.Button</item>
+        <item name="buttonStyleSmall">@style/Widget.AppCompat.Button.Small</item>
+        <item name="checkboxStyle">@style/Widget.AppCompat.CompoundButton.CheckBox</item>
+        <item name="checkedTextViewStyle">?android:checkedTextViewStyle</item>
+        <item name="radioButtonStyle">@style/Widget.AppCompat.CompoundButton.RadioButton</item>
+        <item name="ratingBarStyle">@style/Widget.AppCompat.RatingBar</item>
+        <item name="ratingBarStyleIndicator">@style/Widget.AppCompat.RatingBar.Indicator</item>
+        <item name="ratingBarStyleSmall">@style/Widget.AppCompat.RatingBar.Small</item>
+        <item name="spinnerStyle">@style/Widget.AppCompat.Spinner</item>
+        <item name="android:ambientShadowAlpha">@dimen/sesl_ambient_shadow_alpha_dark</item>
+        <item name="android:spotShadowAlpha">@dimen/sesl_spot_shadow_alpha_dark</item>
+        <item name="seslLargeTouchAnimator">@animator/sesl_recoil_list_selector</item>
+        <item name="seslLayoutRoundedCorner">corner_all</item>
+        <item name="seslMediumTouchAnimator">@animator/sesl_recoil_card_selector</item>
+        <item name="seslSmallTouchAnimator">@animator/sesl_recoil_button_selector</item>
+        <item name="android:actionModeShareDrawable">?actionModeShareDrawable</item>
+    </style>
+
+    <style name="Base.V28.Theme.AppCompat.Light" parent="@style/Base.V26.Theme.AppCompat.Light">
+        <item name="android:dialogCornerRadius">?dialogCornerRadius</item>
+        <item name="actionBarSize">@dimen/sesl_action_bar_default_height</item>
+        <item name="actionBarDivider">@null</item>
+        <item name="actionBarItemBackground">?selectableItemBackgroundBorderless</item>
+        <item name="actionButtonStyle">@style/Widget.AppCompat.Light.ActionButton</item>
+        <item name="actionModeBackground">@drawable/sesl_action_bar_background_light</item>
+        <item name="actionModeCloseDrawable">@drawable/sesl_ic_cab_done</item>
+        <item name="actionMenuTextAppearance">@style/TextAppearance.AppCompat.Widget.ActionBar.Menu</item>
+        <item name="actionMenuTextColor">@color/sesl_action_menu_text_light</item>
+        <item name="actionOverflowButtonStyle">@style/Widget.AppCompat.Light.ActionButton.Overflow</item>
+        <item name="homeAsUpIndicator">@drawable/sesl_ic_ab_back_light</item>
+        <item name="listPreferredItemHeightSmall">@dimen/sesl_list_preferred_item_height_small</item>
+        <item name="textAppearanceLargePopupMenu">@style/TextAppearance.AppCompat.Light.Widget.PopupMenu.Large</item>
+        <item name="textAppearanceSmallPopupMenu">@style/TextAppearance.AppCompat.Light.Widget.PopupMenu.Small</item>
+        <item name="selectableItemBackground">@drawable/sesl_action_bar_item_background</item>
+        <item name="selectableItemBackgroundBorderless">?selectableItemBackground</item>
+        <item name="controlBackground">?selectableItemBackgroundBorderless</item>
+        <item name="borderlessButtonStyle">@style/Widget.AppCompat.Light.Button.Borderless</item>
+        <item name="dividerHorizontal">?android:dividerHorizontal</item>
+        <item name="dividerVertical">?android:dividerVertical</item>
+        <item name="editTextBackground">@drawable/sesl_edit_text_background_light</item>
+        <item name="editTextColor">?android:textColorPrimary</item>
+        <item name="listChoiceBackgroundIndicator">@drawable/sesl_list_selector_light</item>
+        <item name="buttonStyle">@style/Widget.AppCompat.Light.Button</item>
+        <item name="buttonStyleSmall">@style/Widget.AppCompat.Light.Button.Small</item>
+        <item name="checkboxStyle">@style/Widget.AppCompat.Light.CompoundButton.CheckBox</item>
+        <item name="checkedTextViewStyle">?android:checkedTextViewStyle</item>
+        <item name="radioButtonStyle">@style/Widget.AppCompat.Light.CompoundButton.RadioButton</item>
+        <item name="ratingBarStyle">@style/Widget.AppCompat.RatingBar</item>
+        <item name="ratingBarStyleIndicator">@style/Widget.AppCompat.RatingBar.Indicator</item>
+        <item name="ratingBarStyleSmall">@style/Widget.AppCompat.RatingBar.Small</item>
+        <item name="spinnerStyle">@style/Widget.AppCompat.Light.Spinner</item>
+        <item name="android:ambientShadowAlpha">@dimen/sesl_ambient_shadow_alpha_light</item>
+        <item name="android:spotShadowAlpha">@dimen/sesl_spot_shadow_alpha_light</item>
+        <item name="seslLargeTouchAnimator">@animator/sesl_recoil_list_selector</item>
+        <item name="seslLayoutRoundedCorner">corner_all</item>
+        <item name="seslMediumTouchAnimator">@animator/sesl_recoil_card_selector</item>
+        <item name="seslSmallTouchAnimator">@animator/sesl_recoil_button_selector</item>
+        <item name="android:actionModeShareDrawable">?actionModeShareDrawable</item>
+    </style>
+</resources>

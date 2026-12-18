@@ -1,0 +1,125 @@
+package com.example
+
+import android.content.Context
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
+import android.view.View
+import androidx.test.core.app.ApplicationProvider
+import com.sec.android.app.camera.data.AspectRatio
+import com.sec.android.app.camera.data.CameraPreferences
+import com.sec.android.app.camera.data.ShootingMode
+import com.sec.android.app.camera.engine.CameraDiscoveryManager
+import com.sec.android.app.camera.setting.CameraSettingActivity
+import com.sec.android.app.camera.setting.aboutpage.AboutCameraActivity
+import com.sec.android.app.camera.setting.aboutpage.PermissionsActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class SamsungCameraRobolectricTest {
+
+    @Test
+    fun `camera preferences persist and reset cleanly`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = CameraPreferences(context)
+        prefs.resetAll()
+
+        assertEquals(ShootingMode.PHOTO, prefs.lastShootingMode)
+        prefs.lastShootingMode = ShootingMode.PRO
+        prefs.aspectRatio = AspectRatio.RATIO_9_16
+        prefs.rawFileEnabled = true
+
+        assertEquals(ShootingMode.PRO, prefs.lastShootingMode)
+        assertEquals(AspectRatio.RATIO_9_16, prefs.aspectRatio)
+        assertTrue(prefs.rawFileEnabled)
+
+        prefs.resetAll()
+        assertEquals(ShootingMode.PHOTO, prefs.lastShootingMode)
+        assertEquals(AspectRatio.RATIO_3_4, prefs.aspectRatio)
+    }
+
+    @Test
+    fun `camera discovery manager enumerates safely without throwing`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val discovery = CameraDiscoveryManager(context)
+        val ids = discovery.getAvailableCameraIds()
+        assertNotNull(ids)
+    }
+
+    @Test
+    fun `original samsung camera layouts inflate without error`() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val themed = ContextThemeWrapper(base, R.style.AppCompat_ListTheme_FullScreen_Black)
+        val inflater = LayoutInflater.from(themed)
+
+        val layouts = listOf(
+            R.layout.main,
+            R.layout.layer_main,
+            R.layout.layer_key_screen,
+            R.layout.key_screen_zoom,
+            R.layout.key_screen_quick_setting,
+            R.layout.shooting_mode_photo,
+            R.layout.shooting_mode_portrait,
+            R.layout.shooting_mode_portrait_video,
+            R.layout.shooting_mode_video,
+            R.layout.shooting_mode_pro,
+            R.layout.shooting_mode_pro_video,
+            R.layout.shooting_mode_night,
+            R.layout.shooting_mode_food,
+            R.layout.shooting_mode_panorama,
+            R.layout.shooting_mode_slow_motion,
+            R.layout.shooting_mode_hyper_lapse,
+            R.layout.menu_shooting_mode_chooser_layout,
+            R.layout.menu_video_resolution_chooser_menu,
+            R.layout.menu_effects_filter_list,
+            R.layout.camera_setting_root,
+            R.layout.about_camera_layout,
+        )
+
+        for (resId in layouts) {
+            val container = android.widget.FrameLayout(themed)
+            val view = inflater.inflate(resId, container, true)
+            assertNotNull("Failed to inflate layout $resId", view)
+        }
+    }
+
+    @Test
+    fun `main activity inflates all original layers and controls`() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        assertNotNull(activity.findViewById<View>(R.id.camera_preview))
+        assertNotNull(activity.findViewById<View>(R.id.key_screen_layer))
+        assertNotNull(activity.findViewById<View>(R.id.center_button))
+        assertNotNull(activity.findViewById<View>(R.id.shooting_mode_list))
+        assertNotNull(activity.findViewById<View>(R.id.shooting_mode_photo_main))
+    }
+
+    @Test
+    fun `settings and about activities launch cleanly`() {
+        val settingAct = Robolectric.buildActivity(CameraSettingActivity::class.java).setup().get()
+        assertNotNull(settingAct.findViewById<View>(R.id.toolbar))
+
+        val watermarkAct = Robolectric.buildActivity(
+            com.sec.android.app.camera.setting.WatermarkActivity::class.java
+        ).setup().get()
+        assertNotNull(watermarkAct.findViewById<View>(R.id.toolbar))
+
+        val aboutAct = Robolectric.buildActivity(AboutCameraActivity::class.java).setup().get()
+        assertNotNull(aboutAct.findViewById<View>(R.id.about_page_version))
+
+        val permAct = Robolectric.buildActivity(PermissionsActivity::class.java).setup().get()
+        assertNotNull(permAct.findViewById<View>(R.id.toolbar))
+
+        val licenseAct = Robolectric.buildActivity(
+            com.sec.android.app.camera.setting.aboutpage.OpenSourceLicenseActivity::class.java
+        ).setup().get()
+        assertNotNull(licenseAct.findViewById<View>(R.id.toolbar))
+    }
+}

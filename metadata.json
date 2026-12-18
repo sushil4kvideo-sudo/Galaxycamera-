@@ -1,0 +1,6 @@
+{
+  "name": "Camera",
+  "description": "Samsung Camera One UI S24 Ultra native Kotlin Camera2 app",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,834 @@
+package com.example
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.RectF
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.TotalCaptureResult
+import android.location.Location
+import android.location.LocationManager
+import android.media.Image
+import android.net.Uri
+import android.os.Bundle
+import android.os.CountDownTimer
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.util.Size
+import android.view.GestureDetector
+import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewStub
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.sec.android.app.camera.MainLayout
+import com.sec.android.app.camera.controller.KeyScreenController
+import com.sec.android.app.camera.controller.ModeAndProController
+import com.sec.android.app.camera.controller.MoreAndMenuController
+import com.sec.android.app.camera.data.AspectRatio
+import com.sec.android.app.camera.data.BokehEffect
+import com.sec.android.app.camera.data.CameraHardwareProfile
+import com.sec.android.app.camera.data.CameraPreferences
+import com.sec.android.app.camera.data.DiscoveredLens
+import com.sec.android.app.camera.data.FilterPreset
+import com.sec.android.app.camera.data.ProManualSettings
+import com.sec.android.app.camera.data.ShootingMode
+import com.sec.android.app.camera.data.TimerMode
+import com.sec.android.app.camera.data.VideoFps
+import com.sec.android.app.camera.data.VideoResolution
+import com.sec.android.app.camera.engine.Camera2Engine
+import com.sec.android.app.camera.engine.CameraDiscoveryManager
+import com.sec.android.app.camera.engine.CameraEngineListener
+import com.sec.android.app.camera.engine.MediaStoreSaver
+import com.sec.android.app.camera.engine.PanoramaStitcher
+import com.sec.android.app.camera.engine.SoundPlayer
+import com.sec.android.app.camera.engine.WatermarkRenderer
+import com.sec.android.app.camera.layer.LayerManagerView
+import com.sec.android.app.camera.layer.dimscreen.DimScreenLayerView
+import com.sec.android.app.camera.layer.keyscreen.KeyScreenLayerView
+import com.sec.android.app.camera.layer.menu.MenuLayerView
+import com.sec.android.app.camera.layer.popup.PopupLayerView
+import com.sec.android.app.camera.layer.previewanimation.PreviewAnimationLayerView
+import com.sec.android.app.camera.layer.previewoverlay.PreviewOverlayLayerView
+import com.sec.android.app.camera.layer.previewoverlay.aeaf.AeAfView
+import com.sec.android.app.camera.layer.previewoverlay.face.FaceGroupView
+import com.sec.android.app.camera.layer.previewoverlay.guideline.GuideLineView
+import com.sec.android.app.camera.layer.shootingmode.ShootingModeLayerView
+import com.sec.android.app.camera.layer.shootingmodeoverlay.ShootingModeOverlayLayerView
+import com.sec.android.app.camera.layer.shootingmodeoverlay.floatingshutterbutton.FloatingShutterButtonView
+import com.sec.android.app.camera.layer.shootingmodeoverlay.timer.TimerView
+import com.sec.android.app.camera.setting.CameraSettingActivity
+import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.atan2
+
+class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListener {
+
+    private lateinit var prefs: CameraPreferences
+    private lateinit var discovery: CameraDiscoveryManager
+    private lateinit var saver: MediaStoreSaver
+    private lateinit var soundPlayer: SoundPlayer
+    private lateinit var engine: Camera2Engine
+    private val stitcher = PanoramaStitcher()
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private lateinit var rootLayout: MainLayout
+    private lateinit var previewSurfaceView: SurfaceView
+    private lateinit var layerManager: LayerManagerView
+    private lateinit var keyScreenLayer: KeyScreenLayerView
+    private lateinit var previewAnimationLayer: PreviewAnimationLayerView
+    private lateinit var previewOverlayLayer: PreviewOverlayLayerView
+    private lateinit var shootingModeLayer: ShootingModeLayerView
+    private lateinit var menuLayer: MenuLayerView
+    private lateinit var shootingModeOverlayLayer: ShootingModeOverlayLayerView
+    private lateinit var popupLayer: PopupLayerView
+    private lateinit var dimScreenLayer: DimScreenLayerView
+
+    private var aeAfView: AeAfView? = null
+    private var faceGroupView: FaceGroupView? = null
+    private var guideLineView: GuideLineView? = null
+    private var timerView: TimerView? = null
+    private var floatingShutterView: FloatingShutterButtonView? = null
+
+    private lateinit var keyScreenController: KeyScreenController
+    private lateinit var modeController: ModeAndProController
+    private lateinit var menuController: MoreAndMenuController
+
+    private var sensorManager: SensorManager? = null
+    private var accelerometer: Sensor? = null
+
+    private var currentMode: ShootingMode = ShootingMode.PHOTO
+    private var currentCameraId: String = "0"
+    private var currentZoom: Float = 1.0f
+    private var isFrontCamera: Boolean = false
+    private var isSurfaceReady: Boolean = false
+    private var isRecording: Boolean = false
+    private var isRecordingPaused: Boolean = false
+    private var latestMediaUri: Uri? = null
+    private var activeTimer: CountDownTimer? = null
+    private var panoCaptureRunnable: Runnable? = null
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results[Manifest.permission.CAMERA] == true) {
+            openActiveCameraIfReady()
+        } else {
+            showToast("Camera permission is required")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableFullscreen()
+        setContentView(R.layout.main)
+
+        prefs = CameraPreferences(this)
+        discovery = CameraDiscoveryManager(this)
+        saver = MediaStoreSaver(this, WatermarkRenderer(this))
+        soundPlayer = SoundPlayer(this)
+        engine = Camera2Engine(this, discovery, saver, prefs).apply {
+            listener = this@MainActivity
+        }
+
+        currentMode = if (prefs.keepCameraMode) prefs.lastShootingMode else ShootingMode.PHOTO
+        if (currentMode == ShootingMode.MORE) currentMode = ShootingMode.PHOTO
+        isFrontCamera = if (prefs.keepSelfieAngle) prefs.isFrontCamera else false
+        currentCameraId = resolveCameraId(isFrontCamera) ?: "0"
+
+        bindViews()
+        setupControllers()
+        setupGestures()
+        setupSensors()
+        setupBackNavigation()
+        loadLatestGalleryThumb()
+
+        ensurePermissions()
+    }
+
+    private fun enableFullscreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    private fun bindViews() {
+        rootLayout = findViewById(R.id.base_layout)
+        previewSurfaceView = findViewById(R.id.camera_preview)
+        val layerStub = findViewById<ViewStub>(R.id.layer_manager)
+        layerManager = layerStub.inflate() as LayerManagerView
+        layerManager.inflateSubLayers()
+
+        keyScreenLayer = layerManager.keyScreenLayer
+        previewAnimationLayer = layerManager.previewAnimationLayer
+        previewOverlayLayer = layerManager.previewOverlayLayer
+        shootingModeLayer = layerManager.shootingModeLayer
+        menuLayer = layerManager.menuLayer
+        shootingModeOverlayLayer = layerManager.shootingModeOverlayLayer
+        popupLayer = layerManager.popupLayer
+        dimScreenLayer = layerManager.dimScreenLayer
+
+        aeAfView = previewOverlayLayer.findViewById(R.id.ae_af)
+        faceGroupView = previewOverlayLayer.findViewById(R.id.face_group_view)
+        guideLineView = previewOverlayLayer.findViewById<ViewStub>(R.id.guide_line_view_stub)?.inflate() as? GuideLineView
+        timerView = shootingModeOverlayLayer.findViewById(R.id.timer)
+        floatingShutterView = shootingModeOverlayLayer.findViewById(R.id.floating_shutter_button_group)
+
+        aeAfView?.onEvChanged = { evStep ->
+            engine.setEvStep(evStep)
+        }
+
+        floatingShutterView?.setOnClickListener {
+            handleShutterAction()
+        }
+
+        previewSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                isSurfaceReady = true
+                openActiveCameraIfReady()
+            }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                isSurfaceReady = false
+                engine.closeCamera()
+            }
+        })
+    }
+
+    private fun setupControllers() {
+        keyScreenController = KeyScreenController(this, keyScreenLayer, prefs).apply {
+            callback = object : KeyScreenController.Callback {
+                override fun onShutterPressed() = handleShutterAction()
+                override fun onShutterLongPressed() = handleLongPressShutter()
+                override fun onStopRecordingPressed() = stopRecording()
+                override fun onPauseResumeRecordingPressed() = togglePauseRecording()
+                override fun onCaptureSnapshotPressed() {
+                    soundPlayer.playShutter(prefs.shutterSoundEnabled)
+                    engine.captureStill()
+                }
+                override fun onSwitchCameraPressed() = switchFrontBackCamera()
+                override fun onGalleryPressed() = openGallery()
+                override fun onModeSelected(mode: ShootingMode) = selectShootingMode(mode)
+                override fun onLensSelected(lens: DiscoveredLens) = switchToLens(lens)
+                override fun onZoomChanged(zoomRatio: Float) {
+                    currentZoom = zoomRatio
+                    engine.setZoom(zoomRatio)
+                    modeController.onZoomChanged(zoomRatio)
+                }
+                override fun onOpenSettingsPressed() {
+                    startActivity(Intent(this@MainActivity, CameraSettingActivity::class.java))
+                }
+                override fun onOpenVideoResolutionMenu() {
+                    menuController.showVideoResolutionMenu(engine.activeProfile)
+                }
+                override fun onOpenFilterMenu() {
+                    menuController.showFilterMenu()
+                }
+                override fun onQuickSettingChanged() {
+                    engine.setFlashMode(prefs.flashMode)
+                    applyPreviewAspectRatio()
+                    refreshOverlayPreferences()
+                }
+            }
+        }
+
+        modeController = ModeAndProController(this, shootingModeLayer, prefs).apply {
+            callback = object : ModeAndProController.Callback {
+                override fun onProSettingsUpdated(settings: ProManualSettings) {
+                    engine.updateProSettings(settings)
+                }
+                override fun onZoomUpdated(zoomRatio: Float) {
+                    currentZoom = zoomRatio
+                    engine.setZoom(zoomRatio)
+                    keyScreenController.setZoomDisplay(zoomRatio)
+                }
+                override fun onBokehChanged(effect: BokehEffect, strength: Int) {
+                    showToast("${effect.label} ($strength)")
+                }
+                override fun onNightModeMaxChanged(isMax: Boolean) {
+                    showToast(if (isMax) "Night Max exposure enabled" else "Night Auto exposure")
+                }
+                override fun onDisplayOffToggled(dimmed: Boolean) {
+                    dimScreenLayer.visibility = if (dimmed) View.VISIBLE else View.GONE
+                    dimScreenLayer.setBackgroundColor(Color.argb(if (dimmed) 220 else 0, 0, 0, 0))
+                    dimScreenLayer.setOnClickListener {
+                        dimScreenLayer.visibility = View.GONE
+                    }
+                }
+                override fun onToast(message: String) = showToast(message)
+            }
+        }
+
+        menuController = MoreAndMenuController(this, menuLayer, prefs).apply {
+            callback = object : MoreAndMenuController.Callback {
+                override fun onModeChosenFromMore(mode: ShootingMode) = selectShootingMode(mode)
+                override fun onPinnedModesUpdated() {
+                    keyScreenController.reloadShootingModeBar()
+                }
+                override fun onVideoQualityUpdated(resolution: VideoResolution, fps: VideoFps) {
+                    keyScreenController.refreshQuickSettings()
+                }
+                override fun onFilterSelected(filter: FilterPreset) {
+                    keyScreenController.refreshQuickSettings()
+                    showToast("Filter: ${filter.label}")
+                }
+                override fun onMenuClosed() = Unit
+            }
+        }
+
+        selectShootingMode(currentMode)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupGestures() {
+        val touchArea = layerManager.findViewById<View>(R.id.touch_area) ?: previewSurfaceView
+        val scaleDetector = ScaleGestureDetector(
+            this,
+            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    val profile = engine.activeProfile ?: return false
+                    currentZoom = (currentZoom * detector.scaleFactor)
+                        .coerceIn(profile.zoomRange.lower, profile.zoomRange.upper)
+                    engine.setZoom(currentZoom)
+                    keyScreenController.setZoomDisplay(currentZoom)
+                    modeController.onZoomChanged(currentZoom)
+                    return true
+                }
+            }
+        )
+
+        val gestureDetector = GestureDetector(
+            this,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    if (menuController.isMenuShowing) {
+                        menuController.closeMenu()
+                        return true
+                    }
+                    keyScreenController.setQuickPanelExpanded(false)
+                    val w = touchArea.width.coerceAtLeast(1)
+                    val h = touchArea.height.coerceAtLeast(1)
+                    aeAfView?.showFocusAt(e.x, e.y, locked = false)
+                    engine.triggerTapToFocus(e.x / w, e.y / h)
+                    return true
+                }
+
+                override fun onLongPress(e: MotionEvent) {
+                    val w = touchArea.width.coerceAtLeast(1)
+                    val h = touchArea.height.coerceAtLeast(1)
+                    aeAfView?.showFocusAt(e.x, e.y, locked = true)
+                    engine.setAeAfLocked(true)
+                    engine.triggerTapToFocus(e.x / w, e.y / h)
+                    performHaptic()
+                }
+
+                override fun onFling(
+                    e1: MotionEvent?,
+                    e2: MotionEvent,
+                    velocityX: Float,
+                    velocityY: Float
+                ): Boolean {
+                    if (e1 == null || isRecording) return false
+                    val dx = e2.x - e1.x
+                    val dy = e2.y - e1.y
+                    if (abs(dx) > abs(dy) && abs(dx) > 140f) {
+                        cycleMainBarMode(if (dx < 0) 1 else -1)
+                        return true
+                    } else if (abs(dy) > abs(dx) && abs(dy) > 180f) {
+                        switchFrontBackCamera()
+                        return true
+                    }
+                    return false
+                }
+            }
+        )
+
+        touchArea.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            gestureDetector.onTouchEvent(event)
+            true
+        }
+    }
+
+    private fun cycleMainBarMode(delta: Int) {
+        val bar = prefs.pinnedModes.mapNotNull { id ->
+            ShootingMode.entries.firstOrNull { it.id == id }
+        } + ShootingMode.MORE
+        val idx = bar.indexOf(currentMode).coerceAtLeast(0)
+        val next = bar[(idx + delta).coerceIn(0, bar.lastIndex)]
+        selectShootingMode(next)
+    }
+
+    private fun setupSensors() {
+        sensorManager = getSystemService(SENSOR_SERVICE) as? SensorManager
+        accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    menuController.isMenuShowing -> menuController.closeMenu()
+                    isRecording -> stopRecording()
+                    currentMode !in listOf(ShootingMode.PHOTO, ShootingMode.PORTRAIT, ShootingMode.VIDEO) ->
+                        selectShootingMode(ShootingMode.PHOTO)
+                    else -> finish()
+                }
+            }
+        })
+    }
+
+    private fun ensurePermissions() {
+        val missing = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.CAMERA)
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (missing.isNotEmpty()) {
+            permissionLauncher.launch(missing.toTypedArray())
+        } else {
+            openActiveCameraIfReady()
+        }
+    }
+
+    private fun resolveCameraId(front: Boolean): String? {
+        return if (front) discovery.findDefaultFrontCameraId() else discovery.findDefaultBackCameraId()
+    }
+
+    private fun openActiveCameraIfReady() {
+        if (!isSurfaceReady) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            return
+        }
+        val ratio = aspectRatioFloat(prefs.aspectRatio)
+        val rot = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            display?.rotation ?: 0
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.rotation
+        }
+        engine.openCamera(
+            cameraId = currentCameraId,
+            surface = previewSurfaceView.holder.surface,
+            targetRatio = ratio,
+            mode = currentMode,
+            displayRotation = rot,
+            initialZoom = currentZoom
+        )
+    }
+
+    private fun selectShootingMode(mode: ShootingMode) {
+        if (mode == ShootingMode.MORE) {
+            menuController.showMoreModes()
+            return
+        }
+        if (isRecording) stopRecording()
+        currentMode = mode
+        prefs.lastShootingMode = mode
+        keyScreenController.setSelectedMode(mode)
+        modeController.showMode(mode, engine.activeProfile)
+        applyPreviewAspectRatio()
+        openActiveCameraIfReady()
+    }
+
+    private fun switchToLens(lens: DiscoveredLens) {
+        if (lens.cameraId != currentCameraId) {
+            currentCameraId = lens.cameraId
+            currentZoom = lens.zoomRatio
+            openActiveCameraIfReady()
+        } else {
+            currentZoom = lens.zoomRatio
+            engine.setZoom(currentZoom)
+            modeController.onZoomChanged(currentZoom)
+        }
+    }
+
+    private fun switchFrontBackCamera() {
+        isFrontCamera = !isFrontCamera
+        prefs.isFrontCamera = isFrontCamera
+        val nextId = resolveCameraId(isFrontCamera) ?: return
+        currentCameraId = nextId
+        currentZoom = 1.0f
+        previewAnimationLayer.triggerCameraSwitchBlur()
+        openActiveCameraIfReady()
+    }
+
+    private fun handleShutterAction() {
+        performHaptic()
+        if (currentMode == ShootingMode.PANORAMA) {
+            if (stitcher.isCapturing) finishPanorama() else startPanorama()
+            return
+        }
+        if (currentMode.isVideoMode) {
+            if (isRecording) stopRecording() else startRecording()
+            return
+        }
+
+        val timerSec = prefs.timerMode.seconds
+        if (timerSec > 0) {
+            startTimerCapture(timerSec)
+        } else {
+            executeStillCapture()
+        }
+    }
+
+    private fun startTimerCapture(seconds: Int) {
+        activeTimer?.cancel()
+        activeTimer = object : CountDownTimer(seconds * 1000L, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                val rem = ((millisUntilFinished + 900L) / 1000L).toInt().coerceAtLeast(1)
+                timerView?.showNumber(rem)
+                soundPlayer.playTimerTick(prefs.shutterSoundEnabled, rem <= 2)
+            }
+            override fun onFinish() {
+                timerView?.hide()
+                executeStillCapture()
+            }
+        }.start()
+    }
+
+    private fun executeStillCapture() {
+        if (currentMode == ShootingMode.NIGHT) {
+            val sec = if (prefs.nightMaxCapture) 4 else 2
+            modeController.flashNightCapture(sec)
+            mainHandler.postDelayed({ modeController.hideNightCountdown() }, sec * 500L)
+        }
+        soundPlayer.playShutter(prefs.shutterSoundEnabled)
+        previewAnimationLayer.triggerShutterFlash()
+        engine.captureStill()
+    }
+
+    private fun handleLongPressShutter() {
+        if (currentMode == ShootingMode.PHOTO) {
+            performHaptic()
+            repeat(3) { idx ->
+                mainHandler.postDelayed({
+                    soundPlayer.playShutter(prefs.shutterSoundEnabled)
+                    engine.captureStill()
+                }, idx * 180L)
+            }
+        }
+    }
+
+    private fun startPanorama() {
+        stitcher.start()
+        showToast("Move camera steadily in one direction")
+        val r = object : Runnable {
+            override fun run() {
+                if (!stitcher.isCapturing) return
+                // Capture lightweight strip frame via snapshot bitmap fallback
+                val w = previewSurfaceView.width.coerceAtLeast(1)
+                val h = previewSurfaceView.height.coerceAtLeast(1)
+                val bmp = Bitmap.createBitmap(w.coerceAtMost(720), h.coerceAtMost(540), Bitmap.Config.ARGB_8888)
+                val strip = stitcher.addFrame(bmp)
+                bmp.recycle()
+                modeController.updatePanoramaStrip(strip)
+                mainHandler.postDelayed(this, 320L)
+            }
+        }
+        panoCaptureRunnable = r
+        mainHandler.post(r)
+    }
+
+    private fun finishPanorama() {
+        panoCaptureRunnable?.let { mainHandler.removeCallbacks(it) }
+        val finalBmp = stitcher.finish()
+        soundPlayer.playShutter(prefs.shutterSoundEnabled)
+        if (finalBmp != null) {
+            ioExecutor.execute {
+                val uri = saver.saveProcessedBitmap(finalBmp, prefs, "PANO")
+                finalBmp.recycle()
+                mainHandler.post {
+                    if (uri != null) {
+                        latestMediaUri = uri
+                        loadLatestGalleryThumb()
+                        showToast("Panorama saved")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startRecording() {
+        val hasAudio = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        soundPlayer.playRecordStart(prefs.shutterSoundEnabled)
+        isRecording = true
+        isRecordingPaused = false
+        keyScreenController.setRecordingUi(true, false)
+        modeController.startRecordingTimer()
+        engine.startVideoRecording(
+            resolution = prefs.videoResolution,
+            fps = prefs.videoFps,
+            hasAudioPermission = hasAudio,
+            speedMultiplier = if (currentMode == ShootingMode.HYPERLAPSE) prefs.hyperlapseSpeed else 1,
+            slowMotion = currentMode == ShootingMode.SLOW_MOTION
+        )
+    }
+
+    private fun togglePauseRecording() {
+        if (!isRecording) return
+        isRecordingPaused = !isRecordingPaused
+        if (isRecordingPaused) {
+            engine.pauseVideoRecording()
+            modeController.pauseRecordingTimer()
+        } else {
+            engine.resumeVideoRecording()
+            modeController.resumeRecordingTimer()
+        }
+        keyScreenController.setRecordingUi(true, isRecordingPaused)
+    }
+
+    private fun stopRecording() {
+        if (!isRecording) return
+        isRecording = false
+        isRecordingPaused = false
+        soundPlayer.playRecordStop(prefs.shutterSoundEnabled)
+        engine.stopVideoRecording()
+        keyScreenController.setRecordingUi(false, false)
+        modeController.stopRecordingTimer()
+    }
+
+    private fun applyPreviewAspectRatio() {
+        val parent = rootLayout
+        val pw = parent.width
+        val ph = parent.height
+        if (pw <= 0 || ph <= 0) return
+
+        val ratio = aspectRatioFloat(prefs.aspectRatio)
+        val lp = previewSurfaceView.layoutParams as FrameLayout.LayoutParams
+        when (prefs.aspectRatio) {
+            AspectRatio.RATIO_FULL -> {
+                lp.width = FrameLayout.LayoutParams.MATCH_PARENT
+                lp.height = FrameLayout.LayoutParams.MATCH_PARENT
+                lp.gravity = android.view.Gravity.CENTER
+            }
+            AspectRatio.RATIO_1_1 -> {
+                lp.width = pw
+                lp.height = pw
+                lp.gravity = android.view.Gravity.CENTER
+            }
+            else -> {
+                // Target portrait aspect (height/width = 4/3 or 16/9)
+                lp.width = pw
+                lp.height = (pw * ratio).toInt().coerceAtMost(ph)
+                lp.gravity = android.view.Gravity.CENTER
+            }
+        }
+        previewSurfaceView.layoutParams = lp
+    }
+
+    private fun aspectRatioFloat(ratio: AspectRatio): Float {
+        return when (ratio) {
+            AspectRatio.RATIO_3_4 -> 4f / 3f
+            AspectRatio.RATIO_9_16 -> 16f / 9f
+            AspectRatio.RATIO_1_1 -> 1f
+            AspectRatio.RATIO_FULL -> 20f / 9f
+        }
+    }
+
+    private fun refreshOverlayPreferences() {
+        guideLineView?.showGrid = prefs.guideLinesEnabled
+        guideLineView?.showLevel = prefs.guideLinesEnabled
+        floatingShutterView?.visibility = if (prefs.floatingShutterEnabled) View.VISIBLE else View.GONE
+    }
+
+    private fun openGallery() {
+        val intent = if (latestMediaUri != null) {
+            Intent(Intent.ACTION_VIEW, latestMediaUri).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            Intent(Intent.ACTION_VIEW, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            showToast("No gallery app found")
+        }
+    }
+
+    private fun loadLatestGalleryThumb() {
+        ioExecutor.execute {
+            val latest = saver.loadLatestThumbnail()
+            mainHandler.post {
+                latestMediaUri = latest.uri
+                keyScreenController.updateThumbnail(latest.bitmap)
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun getLastLocationIfPermitted(): Location? {
+        if (!prefs.locationTagEnabled) return null
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine) return null
+        val lm = getSystemService(LOCATION_SERVICE) as? LocationManager ?: return null
+        return lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+    }
+
+    private fun performHaptic() {
+        if (!prefs.touchVibrationsEnabled) return
+        val vib = getSystemService(VIBRATOR_SERVICE) as? Vibrator ?: return
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            vib.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    }
+
+    private fun showToast(message: String) {
+        val existing = popupLayer.findViewById<View>(R.id.toast_view_group)
+        if (existing != null) popupLayer.removeView(existing)
+        val toastView = LayoutInflater.from(this).inflate(R.layout.popup_toast, popupLayer, false)
+        toastView.findViewById<TextView>(R.id.description)?.text = message
+        popupLayer.addView(toastView)
+        mainHandler.postDelayed({
+            popupLayer.removeView(toastView)
+        }, 2000L)
+    }
+
+    override fun onCameraOpened(profile: CameraHardwareProfile, previewSize: Size) {
+        mainHandler.post {
+            keyScreenController.bindHardwareProfile(profile)
+            applyPreviewAspectRatio()
+            refreshOverlayPreferences()
+        }
+    }
+
+    override fun onCameraError(message: String) {
+        mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
+    }
+
+    override fun onStillCaptured(jpegBytes: ByteArray, nightBrighten: Boolean) {
+        val loc = getLastLocationIfPermitted()
+        ioExecutor.execute {
+            val savedUri = saver.saveJpegBytes(
+                jpegBytes = jpegBytes,
+                prefs = prefs,
+                isFront = isFrontCamera,
+                filterPreset = prefs.activeFilter,
+                location = loc,
+                nightBrighten = nightBrighten,
+                bokehStrength = if (currentMode == ShootingMode.PORTRAIT) prefs.bokehStrength else 0
+            )
+            if (savedUri != null) {
+                loadLatestGalleryThumb()
+            }
+        }
+    }
+
+    override fun onRawCaptured(image: Image, characteristics: CameraCharacteristics, result: TotalCaptureResult) {
+        saver.saveDngRaw(image, characteristics, result)
+    }
+
+    override fun onHistogramUpdated(bins: IntArray) {
+        mainHandler.post { modeController.onHistogramBins(bins) }
+    }
+
+    override fun onFacesDetected(normalizedFaces: List<RectF>) {
+        mainHandler.post {
+            faceGroupView?.updateNormalizedFaces(normalizedFaces)
+            modeController.onFacesDetected(normalizedFaces)
+        }
+    }
+
+    override fun onFocusStateChanged(locked: Boolean, success: Boolean) {
+        mainHandler.post { keyScreenController.indicatorView.setAeAfLocked(locked) }
+    }
+
+    override fun onRecordingStarted() = Unit
+
+    override fun onRecordingStopped(savedUri: Uri?) {
+        mainHandler.post {
+            if (savedUri != null) {
+                latestMediaUri = savedUri
+                loadLatestGalleryThumb()
+                showToast("Video saved")
+            }
+        }
+    }
+
+    override fun onZoomMapFrame(bitmap: Bitmap) {
+        mainHandler.post { modeController.onZoomChanged(currentZoom, bitmap) }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
+        val gx = event.values[0]
+        val gy = event.values[1]
+        val angle = Math.toDegrees(atan2(gx.toDouble(), gy.toDouble())).toFloat()
+        guideLineView?.updateRollAngle(angle)
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            when (prefs.volumeKeyAction) {
+                "0" -> {
+                    handleShutterAction()
+                    return true
+                }
+                "1" -> {
+                    val delta = if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 0.5f else -0.5f
+                    val profile = engine.activeProfile ?: return false
+                    currentZoom = (currentZoom + delta).coerceIn(profile.zoomRange.lower, profile.zoomRange.upper)
+                    engine.setZoom(currentZoom)
+                    keyScreenController.setZoomDisplay(currentZoom)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        accelerometer?.let { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+        keyScreenController.refreshQuickSettings()
+        refreshOverlayPreferences()
+        openActiveCameraIfReady()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorManager?.unregisterListener(this)
+        activeTimer?.cancel()
+        if (isRecording) stopRecording()
+        engine.closeCamera()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        engine.stopThread()
+        soundPlayer.release()
+        ioExecutor.shutdownNow()
+    }
+}
