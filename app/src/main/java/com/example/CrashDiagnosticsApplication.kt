@@ -225,8 +225,12 @@ object CrashReportStore {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         runCatching {
             val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
-            val exits = activityManager.getHistoricalProcessExitReasons(context.packageName, 0, 8)
-            val newest = exits.maxByOrNull { it.timestamp } ?: return
+            // Camera runs in a dedicated process. Ignore normal exits from the
+            // diagnostics/launcher process and only report a prior :camera process exit.
+            val cameraProcessName = context.packageName + ":camera"
+            val newest = activityManager.getHistoricalProcessExitReasons(context.packageName, 0, 16)
+                .filter { it.processName == cameraProcessName }
+                .maxByOrNull { it.timestamp } ?: return
             val preferences = context.getSharedPreferences(EXIT_PREFS, Context.MODE_PRIVATE)
             val previousTimestamp = preferences.getLong(LAST_EXIT_TIMESTAMP, 0L)
             if (newest.timestamp <= previousTimestamp) return
