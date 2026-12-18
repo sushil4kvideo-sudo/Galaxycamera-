@@ -950,12 +950,21 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     private fun loadLatestGalleryThumb() {
-        ioExecutor.execute {
-            val latest = saver.loadLatestThumbnail()
-            mainHandler.post {
-                latestMediaUri = latest.uri
-                keyScreenController.updateThumbnail(latest.bitmap)
+        if (!::saver.isInitialized) return
+        runCatching {
+            ioExecutor.execute {
+                val latest = saver.loadLatestThumbnail()
+                mainHandler.post {
+                    if (isFinishing || isDestroyed || !::keyScreenController.isInitialized) return@post
+                    latestMediaUri = latest.uri
+                    runCatching { keyScreenController.updateThumbnail(latest.bitmap) }
+                        .onFailure { error ->
+                            android.util.Log.e("GalaxyCameraStartup", "Gallery thumbnail UI update failed", error)
+                        }
+                }
             }
+        }.onFailure { error ->
+            android.util.Log.e("GalaxyCameraStartup", "Could not schedule gallery thumbnail load", error)
         }
     }
 
@@ -1123,19 +1132,27 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         super.onPause()
         sensorManager?.unregisterListener(this)
         activeTimer?.cancel()
-        if (isRecording) stopRecording()
+        if (isRecording && ::engine.isInitialized && ::keyScreenController.isInitialized) {
+            stopRecording()
+        }
         cameraOpenInFlight = false
         cameraPreviewReady = false
         cancelCameraOpenWatchdog()
         cameraPausingView?.visibility = View.GONE
-        engine.closeCamera()
+        if (::engine.isInitialized) {
+            engine.closeCamera()
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         cancelCameraOpenWatchdog()
-        engine.stopThread()
-        soundPlayer.release()
+        if (::engine.isInitialized) {
+            engine.stopThread()
+        }
+        if (::soundPlayer.isInitialized) {
+            soundPlayer.release()
+        }
         ioExecutor.shutdownNow()
     }
 }
