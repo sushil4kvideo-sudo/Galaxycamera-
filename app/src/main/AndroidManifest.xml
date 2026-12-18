@@ -44,35 +44,37 @@
             </intent-filter>
         </activity>
 
+                <!-- Always start in the independent diagnostics UI. It requests no camera permissions. -->
+        <activity
+            android:name="com.example.CrashReportActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|density"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppCompat.ListTheme.FullScreen.Black">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Camera UI is isolated in its own process so a fatal Camera2/HAL crash leaves the
+             diagnostics Activity alive and visible underneath it. -->
         <activity
             android:name="com.example.MainActivity"
+            android:process=":camera"
             android:configChanges="mcc|mnc|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/app_name"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:showWhenLocked="true"
-            android:theme="@style/AppCompat.ListTheme.FullScreen.Black">
-            <intent-filter>
-                <action android:name="android.media.action.IMAGE_CAPTURE" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.media.action.VIDEO_CAPTURE" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.media.action.VIDEO_CAMERA" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
+            android:theme="@style/AppCompat.ListTheme.FullScreen.Black" />
 
         <activity
             android:name="com.sec.android.app.camera.setting.CameraSettingActivity"
+            android:process=":camera"
             android:configChanges="mcc|mnc|keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:finishOnTaskLaunch="true"
@@ -84,6 +86,7 @@
 
         <activity
             android:name="com.sec.android.app.camera.setting.SubCameraSettingActivity"
+            android:process=":camera"
             android:configChanges="mcc|mnc|keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:finishOnTaskLaunch="true"
@@ -94,6 +97,7 @@
 
         <activity
             android:name="com.sec.android.app.camera.setting.WatermarkActivity"
+            android:process=":camera"
             android:configChanges="mcc|mnc|keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:finishOnTaskLaunch="true"
@@ -105,6 +109,7 @@
 
         <activity
             android:name="com.sec.android.app.camera.setting.aboutpage.AboutCameraActivity"
+            android:process=":camera"
             android:configChanges="mcc|mnc|keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:finishOnTaskLaunch="true"
@@ -115,6 +120,7 @@
 
         <activity
             android:name="com.sec.android.app.camera.setting.aboutpage.PermissionsActivity"
+            android:process=":camera"
             android:configChanges="mcc|mnc|keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:finishOnTaskLaunch="true"
@@ -125,6 +131,7 @@
 
         <activity
             android:name="com.sec.android.app.camera.setting.aboutpage.OpenSourceLicenseActivity"
+            android:process=":camera"
             android:configChanges="mcc|mnc|keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:finishOnTaskLaunch="true"
