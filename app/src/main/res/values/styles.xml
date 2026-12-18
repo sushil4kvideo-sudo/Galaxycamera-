@@ -3248,6 +3248,17 @@
         <item name="android:textAppearance">?android:textAppearanceListItemSecondary</item>
     </style>
     <style name="PreferenceThemeOverlay" parent="@style/BasePreferenceThemeOverlay">
+        <!-- Explicitly provide every list-row attribute used by the Samsung sesl_preference
+             layout. The PreferenceThemeOverlay is applied over Theme.AppCompat.Empty by
+             AndroidX PreferenceFragmentCompat, so inheriting the Activity's list dimensions
+             is not reliable on non-Samsung Android builds. -->
+        <item name="listChoiceBackgroundIndicator">@drawable/sesl_list_item_recoil_background_dark</item>
+        <item name="listPreferredItemHeightSmall">@dimen/sesl_list_preferred_item_height_small</item>
+        <item name="listPreferredItemPaddingStart">@dimen/sesl_list_item_padding_horizontal</item>
+        <item name="listPreferredItemPaddingEnd">@dimen/sesl_list_item_padding_horizontal</item>
+        <item name="android:listPreferredItemHeightSmall">@dimen/sesl_list_preferred_item_height_small</item>
+        <item name="android:listPreferredItemPaddingStart">@dimen/sesl_list_item_padding_horizontal</item>
+        <item name="android:listPreferredItemPaddingEnd">@dimen/sesl_list_item_padding_horizontal</item>
         <item name="preferenceCategoryTitleTextColor">?android:colorAccent</item>
     </style>
     <style name="PreferenceThemeOverlay.v14" parent="@style/PreferenceThemeOverlay" />
