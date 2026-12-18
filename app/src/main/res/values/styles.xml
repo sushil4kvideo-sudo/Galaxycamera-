@@ -3259,6 +3259,7 @@
         <item name="android:listPreferredItemHeightSmall">@dimen/sesl_list_preferred_item_height_small</item>
         <item name="android:listPreferredItemPaddingStart">@dimen/sesl_list_item_padding_horizontal</item>
         <item name="android:listPreferredItemPaddingEnd">@dimen/sesl_list_item_padding_horizontal</item>
+        <item name="textAppearanceListItem">@style/TextAppearance.AppCompat.Dialog.List</item>
         <item name="preferenceCategoryTitleTextColor">?android:colorAccent</item>
     </style>
     <style name="PreferenceThemeOverlay.v14" parent="@style/PreferenceThemeOverlay" />
