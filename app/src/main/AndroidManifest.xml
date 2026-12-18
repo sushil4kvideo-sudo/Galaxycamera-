@@ -65,7 +65,7 @@
             android:finishOnTaskLaunch="true"
             android:label="@string/settings"
             android:parentActivityName="com.example.MainActivity"
-            android:screenOrientation="sensor"
+            android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:theme="@style/AppCompat.SettingTheme" />
 
@@ -76,7 +76,7 @@
             android:exported="false"
             android:finishOnTaskLaunch="true"
             android:parentActivityName="com.sec.android.app.camera.setting.CameraSettingActivity"
-            android:screenOrientation="sensor"
+            android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:theme="@style/AppCompat.ListTheme" />
 
@@ -88,7 +88,7 @@
             android:finishOnTaskLaunch="true"
             android:label="@string/Title_Watermark"
             android:parentActivityName="com.sec.android.app.camera.setting.CameraSettingActivity"
-            android:screenOrientation="sensor"
+            android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:theme="@style/AppCompat.ListTheme" />
 
@@ -100,7 +100,7 @@
             android:finishOnTaskLaunch="true"
             android:label="@string/Title_About_Camera"
             android:parentActivityName="com.sec.android.app.camera.setting.CameraSettingActivity"
-            android:screenOrientation="sensor"
+            android:screenOrientation="portrait"
             android:theme="@style/AppCompat.AboutTheme" />
 
         <activity
@@ -111,7 +111,7 @@
             android:finishOnTaskLaunch="true"
             android:label="@string/Title_Permissions"
             android:parentActivityName="com.sec.android.app.camera.setting.CameraSettingActivity"
-            android:screenOrientation="sensor"
+            android:screenOrientation="portrait"
             android:theme="@style/AppCompat.AboutTheme" />
 
         <activity
@@ -122,7 +122,7 @@
             android:finishOnTaskLaunch="true"
             android:label=""
             android:parentActivityName="com.sec.android.app.camera.setting.aboutpage.AboutCameraActivity"
-            android:screenOrientation="sensor"
+            android:screenOrientation="portrait"
             android:theme="@style/AppCompat.AboutTheme" />
 
         <provider
