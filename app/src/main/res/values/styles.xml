@@ -48,6 +48,11 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
+        <!-- Samsung shooting-mode controls use these attributes from normal camera screens,
+             not only dialogs. Resolve them here so non-Samsung devices never get animator ID 0. -->
+        <item name="seslSmallTouchAnimator">@animator/sesl_recoil_button_selector</item>
+        <item name="seslMediumTouchAnimator">@animator/sesl_recoil_card_selector</item>
+        <item name="seslLargeTouchAnimator">@animator/sesl_recoil_list_selector</item>
     </style>
     <style name="AppCompat.ListTheme.FullScreen" parent="@style/AppCompat.ListTheme">
         <item name="android:windowFullscreen">true</item>
