@@ -1,0 +1,1 @@
+Normalize invalid dollar-prefixed Samsung drawable resources and keep all animation references valid.
