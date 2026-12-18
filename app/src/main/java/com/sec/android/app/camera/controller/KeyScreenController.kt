@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.R
+import com.example.CrashReportStore
 import com.sec.android.app.camera.data.AspectRatio
 import com.sec.android.app.camera.data.CameraHardwareProfile
 import com.sec.android.app.camera.data.CameraPreferences
