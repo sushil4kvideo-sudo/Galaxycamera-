@@ -721,31 +721,47 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     private fun applyPreviewAspectRatio() {
         val parent = rootLayout
-        val pw = parent.width
-        val ph = parent.height
-        if (pw <= 0 || ph <= 0) return
+        val parentWidth = parent.width
+        val parentHeight = parent.height
+        if (parentWidth <= 0 || parentHeight <= 0) return
 
-        val ratio = aspectRatioFloat(prefs.aspectRatio)
-        val lp = previewSurfaceView.layoutParams as FrameLayout.LayoutParams
+        val layoutParams = previewSurfaceView.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            ?: return
+
+        // MainLayout extends ConstraintLayout, so the preview must use ConstraintLayout.LayoutParams.
+        // Constrain all four edges and use the calculated size to keep the preview centered.
+        layoutParams.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        layoutParams.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        layoutParams.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        layoutParams.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        layoutParams.horizontalBias = 0.5f
+        layoutParams.verticalBias = 0.5f
+
         when (prefs.aspectRatio) {
             AspectRatio.RATIO_FULL -> {
-                lp.width = FrameLayout.LayoutParams.MATCH_PARENT
-                lp.height = FrameLayout.LayoutParams.MATCH_PARENT
-                lp.gravity = android.view.Gravity.CENTER
+                // Match the full parent bounds.
+                layoutParams.width = 0
+                layoutParams.height = 0
             }
             AspectRatio.RATIO_1_1 -> {
-                lp.width = pw
-                lp.height = pw
-                lp.gravity = android.view.Gravity.CENTER
+                val size = minOf(parentWidth, parentHeight)
+                layoutParams.width = size
+                layoutParams.height = size
             }
             else -> {
-                // Target portrait aspect (height/width = 4/3 or 16/9)
-                lp.width = pw
-                lp.height = (pw * ratio).toInt().coerceAtMost(ph)
-                lp.gravity = android.view.Gravity.CENTER
+                // AspectRatio values are portrait height / width (4:3 or 16:9).
+                val heightToWidth = aspectRatioFloat(prefs.aspectRatio)
+                val desiredHeight = parentWidth * heightToWidth
+                if (desiredHeight <= parentHeight) {
+                    layoutParams.width = parentWidth
+                    layoutParams.height = desiredHeight.toInt()
+                } else {
+                    layoutParams.width = (parentHeight / heightToWidth).toInt()
+                    layoutParams.height = parentHeight
+                }
             }
         }
-        previewSurfaceView.layoutParams = lp
+        previewSurfaceView.layoutParams = layoutParams
     }
 
     private fun aspectRatioFloat(ratio: AspectRatio): Float {
