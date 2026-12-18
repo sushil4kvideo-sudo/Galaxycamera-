@@ -97,6 +97,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     private lateinit var rootLayout: MainLayout
     private lateinit var previewSurfaceView: SurfaceView
+    private var cameraPausingView: android.widget.ImageView? = null
     private lateinit var layerManager: LayerManagerView
     private lateinit var keyScreenLayer: KeyScreenLayerView
     private lateinit var previewAnimationLayer: PreviewAnimationLayerView
@@ -278,6 +279,8 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     private fun bindViews() {
         rootLayout = findViewById(R.id.base_layout)
         previewSurfaceView = findViewById(R.id.camera_preview)
+        cameraPausingView = findViewById(R.id.CameraPausingView)
+        cameraPausingView?.visibility = View.GONE
         val layerStub = findViewById<ViewStub>(R.id.layer_manager)
         layerManager = layerStub.inflate() as LayerManagerView
         layerManager.inflateSubLayers()
@@ -313,6 +316,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 isSurfaceReady = false
+                cameraPausingView?.visibility = View.GONE
                 engine.closeCamera()
             }
         })
@@ -532,6 +536,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             @Suppress("DEPRECATION")
             windowManager.defaultDisplay.rotation
         }
+        cameraPausingView?.visibility = View.VISIBLE
         engine.openCamera(
             cameraId = currentCameraId,
             surface = previewSurfaceView.holder.surface,
@@ -816,6 +821,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                 keyScreenController.bindHardwareProfile(profile)
                 applyPreviewAspectRatio()
                 refreshOverlayPreferences()
+                cameraPausingView?.visibility = View.GONE
             } catch (error: Throwable) {
                 if (error is ThreadDeath || error is VirtualMachineError) throw error
                 android.util.Log.e("GalaxyCameraStartup", "Camera-open UI binding failed", error)
@@ -825,7 +831,10 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     override fun onCameraError(message: String) {
-        mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
+        mainHandler.post {
+            cameraPausingView?.visibility = View.GONE
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onStillCaptured(jpegBytes: ByteArray, nightBrighten: Boolean) {
