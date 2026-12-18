@@ -39,8 +39,7 @@ import com.sec.android.app.camera.data.ShootingMode
 import com.sec.android.app.camera.data.VideoFps
 import com.sec.android.app.camera.data.VideoResolution
 import java.util.concurrent.Executors
-import java.util.concurrent.Semaphore
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -65,7 +64,7 @@ class Camera2Engine(
     private val prefs: CameraPreferences,
 ) {
     private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-    private val cameraOpenCloseLock = Semaphore(1)
+    private val openGeneration = AtomicInteger(0)
     private var backgroundThread: HandlerThread? = null
     private var backgroundHandler: Handler? = null
     private val sessionExecutor = Executors.newSingleThreadExecutor()
@@ -122,65 +121,117 @@ class Camera2Engine(
         displayRotation: Int,
         initialZoom: Float = 1.0f,
     ) {
+        val requestId = openGeneration.incrementAndGet()
         startThread()
-        val handler = backgroundHandler ?: return
+        val handler = backgroundHandler
+        if (handler == null) {
+            notifyCameraError("Camera worker thread is unavailable")
+            return
+        }
+
         handler.post {
-            closeCameraInternal()
-            val profile = discovery.getProfile(cameraId)
-            if (profile == null) {
-                listener?.onCameraError("Camera characteristics unavailable")
-                return@post
-            }
-            activeCameraId = cameraId
-            activeProfile = profile
-            activeCharacteristics = runCatching { cameraManager.getCameraCharacteristics(cameraId) }.getOrNull()
-            activeMode = mode
-            previewSurface = surface
-            currentDisplayRotation = displayRotation
-            currentZoom = initialZoom.coerceIn(profile.zoomRange.lower, profile.zoomRange.upper)
-            currentFlash = prefs.flashMode
-
-            val previewSize = discovery.choosePreviewSize(profile, targetRatio)
-            val captureSize = discovery.chooseCaptureSize(
-                profile,
-                targetRatio,
-                prefs.photoResolution.targetMegapixels
-            )
-            setupReaders(profile, captureSize, mode)
-
             try {
-                if (!cameraOpenCloseLock.tryAcquire(2500, TimeUnit.MILLISECONDS)) {
-                    listener?.onCameraError("Timed out locking camera")
+                if (requestId != openGeneration.get()) return@post
+                closeCameraInternal()
+                if (requestId != openGeneration.get()) return@post
+
+                if (!surface.isValid) {
+                    notifyCameraError("Camera preview surface is not ready")
                     return@post
                 }
+
+                val profile = discovery.getProfile(cameraId)
+                if (profile == null) {
+                    notifyCameraError("Camera characteristics unavailable for camera $cameraId")
+                    return@post
+                }
+
+                activeCameraId = cameraId
+                activeProfile = profile
+                activeCharacteristics = cameraManager.getCameraCharacteristics(cameraId)
+                activeMode = mode
+                previewSurface = surface
+                currentDisplayRotation = displayRotation
+                currentZoom = initialZoom.coerceIn(profile.zoomRange.lower, profile.zoomRange.upper)
+                currentFlash = prefs.flashMode
+
+                val previewSize = discovery.choosePreviewSize(profile, targetRatio)
+                val captureSize = discovery.chooseCaptureSize(
+                    profile,
+                    targetRatio,
+                    prefs.photoResolution.targetMegapixels
+                )
+
+                // ImageReader creation is device/HAL dependent. Keep it inside this guarded
+                // request so an unsupported size cannot terminate Camera2EngineThread.
+                setupReaders(profile, captureSize, mode)
+                if (requestId != openGeneration.get()) {
+                    closeCameraInternal()
+                    return@post
+                }
+
                 cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
                     override fun onOpened(camera: CameraDevice) {
-                        cameraOpenCloseLock.release()
+                        if (requestId != openGeneration.get() || !surface.isValid) {
+                            camera.close()
+                            return
+                        }
                         cameraDevice = camera
-                        createPreviewSession(profile, previewSize)
+                        try {
+                            createPreviewSession(profile, previewSize, requestId = requestId)
+                        } catch (error: Throwable) {
+                            rethrowIfFatal(error)
+                            runCatching { camera.close() }
+                            cameraDevice = null
+                            notifyCameraError("Unable to create camera preview: ${error.message}", error)
+                        }
                     }
 
                     override fun onDisconnected(camera: CameraDevice) {
-                        cameraOpenCloseLock.release()
-                        camera.close()
-                        cameraDevice = null
+                        runCatching { camera.close() }
+                        if (requestId == openGeneration.get()) {
+                            cameraDevice = null
+                            captureSession = null
+                            notifyCameraError("Camera disconnected while starting preview")
+                        }
                     }
 
                     override fun onError(camera: CameraDevice, error: Int) {
-                        cameraOpenCloseLock.release()
-                        camera.close()
-                        cameraDevice = null
-                        listener?.onCameraError("Camera error ($error)")
+                        runCatching { camera.close() }
+                        if (requestId == openGeneration.get()) {
+                            cameraDevice = null
+                            captureSession = null
+                            notifyCameraError("Camera HAL returned error $error")
+                        }
                     }
                 }, handler)
-            } catch (e: SecurityException) {
-                cameraOpenCloseLock.release()
-                listener?.onCameraError("Camera permission required")
-            } catch (e: Exception) {
-                cameraOpenCloseLock.release()
-                listener?.onCameraError(e.message ?: "Failed to open camera")
+            } catch (error: Throwable) {
+                rethrowIfFatal(error)
+                android.util.Log.e("GalaxyCameraEngine", "Camera open failed for id=$cameraId request=$requestId", error)
+                closeCameraInternal()
+                notifyCameraError(
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "Camera could not initialize. Check camera permission and device compatibility.",
+                    error
+                )
             }
         }
+    }
+
+    private fun rethrowIfFatal(error: Throwable) {
+        if (error is ThreadDeath || error is VirtualMachineError) throw error
+    }
+
+    private fun notifyCameraError(message: String, error: Throwable? = null) {
+        if (error != null) {
+            android.util.Log.e("GalaxyCameraEngine", message, error)
+        } else {
+            android.util.Log.e("GalaxyCameraEngine", message)
+        }
+        runCatching { listener?.onCameraError(message) }
+            .onFailure { callbackError ->
+                android.util.Log.e("GalaxyCameraEngine", "Camera error callback failed", callbackError)
+            }
     }
 
     private fun setupReaders(profile: CameraHardwareProfile, captureSize: Size, mode: ShootingMode) {
@@ -256,7 +307,7 @@ class Camera2Engine(
         listener?.onHistogramUpdated(bins)
     }
 
-    private fun createPreviewSession(profile: CameraHardwareProfile, previewSize: Size, includeAux: Boolean = true) {
+    private fun createPreviewSession(profile: CameraHardwareProfile, previewSize: Size, includeAux: Boolean = true, requestId: Int) {
         val device = cameraDevice ?: return
         val pSurface = previewSurface ?: return
         val surfaces = mutableListOf(pSurface)
@@ -278,19 +329,31 @@ class Camera2Engine(
 
             val callback = object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
-                    if (cameraDevice == null) return
+                    val activeDevice = cameraDevice
+                    if (requestId != openGeneration.get() || activeDevice !== device || !pSurface.isValid) {
+                        runCatching { session.close() }
+                        return
+                    }
                     captureSession = session
                     updateRepeatingRequest()
-                    listener?.onCameraOpened(profile, previewSize)
+                    if (requestId == openGeneration.get()) {
+                        runCatching { listener?.onCameraOpened(profile, previewSize) }
+                            .onFailure { callbackError ->
+                                android.util.Log.e("GalaxyCameraEngine", "Camera-open callback failed", callbackError)
+                                notifyCameraError("Camera preview started, but UI initialization failed", callbackError)
+                            }
+                    }
                 }
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
+                    runCatching { session.close() }
+                    if (requestId != openGeneration.get()) return
                     if (includeAux && (rawReader != null || yuvReader != null)) {
-                        rawReader?.close(); rawReader = null
-                        yuvReader?.close(); yuvReader = null
-                        createPreviewSession(profile, previewSize, includeAux = false)
+                        runCatching { rawReader?.close() }; rawReader = null
+                        runCatching { yuvReader?.close() }; yuvReader = null
+                        createPreviewSession(profile, previewSize, includeAux = false, requestId = requestId)
                     } else {
-                        listener?.onCameraError("Preview session configuration failed")
+                        notifyCameraError("Preview session configuration failed on camera $activeCameraId")
                     }
                 }
             }
@@ -308,8 +371,9 @@ class Camera2Engine(
                 @Suppress("DEPRECATION")
                 device.createCaptureSession(surfaces, callback, backgroundHandler)
             }
-        } catch (e: Exception) {
-            listener?.onCameraError(e.message ?: "Failed to create capture session")
+        } catch (error: Throwable) {
+            rethrowIfFatal(error)
+            notifyCameraError(error.message ?: "Failed to create capture session", error)
         }
     }
 
@@ -751,6 +815,7 @@ class Camera2Engine(
     }
 
     fun closeCamera() {
+        openGeneration.incrementAndGet()
         val handler = backgroundHandler
         if (handler != null) {
             handler.post { closeCameraInternal() }
@@ -759,23 +824,26 @@ class Camera2Engine(
         }
     }
 
+    /**
+     * Camera state transitions are serialized on Camera2EngineThread. Do not block this thread
+     * on a semaphore held until an asynchronous CameraDevice callback: that callback is also
+     * dispatched on this thread and would be unable to release the semaphore.
+     */
     private fun closeCameraInternal() {
-        runCatching { cameraOpenCloseLock.acquire() }
-        try {
-            if (isRecording) {
-                runCatching { mediaRecorder?.stop() }
-                isRecording = false
-            }
-            closeRecordingResources()
-            runCatching { captureSession?.close() }
-            captureSession = null
-            runCatching { cameraDevice?.close() }
-            cameraDevice = null
-            jpegReader?.close(); jpegReader = null
-            rawReader?.close(); rawReader = null
-            yuvReader?.close(); yuvReader = null
-        } finally {
-            cameraOpenCloseLock.release()
+        if (isRecording) {
+            runCatching { mediaRecorder?.stop() }
+            isRecording = false
         }
+        closeRecordingResources()
+        runCatching { captureSession?.close() }
+        captureSession = null
+        runCatching { cameraDevice?.close() }
+        cameraDevice = null
+        runCatching { jpegReader?.close() }; jpegReader = null
+        runCatching { rawReader?.close() }; rawReader = null
+        runCatching { yuvReader?.close() }; yuvReader = null
+        activeCharacteristics = null
+        activeProfile = null
+        previewSurface = null
     }
 }
