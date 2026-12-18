@@ -110,6 +110,8 @@ class KeyScreenController(
     private var zoomShortcutList: ZoomShortcutListView? = zoomView?.findViewById(R.id.shortcut_list)
     private var zoomTickSlider: ZoomTickSlider? = null
 
+    private var modeListBasePaddingLeft: Int = 0
+    private var modeListBasePaddingRight: Int = 0
     private var displayedModes: List<ShootingMode> = emptyList()
     private var currentMode: ShootingMode = ShootingMode.PHOTO
     private var currentLenses: List<DiscoveredLens> = emptyList()
@@ -155,6 +157,8 @@ class KeyScreenController(
     private fun setupShootingModeList() {
         shootingModeList.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
         shootingModeList.clipToPadding = false
+        modeListBasePaddingLeft = shootingModeList.paddingLeft
+        modeListBasePaddingRight = shootingModeList.paddingRight
         val modeSpacing = (6f * context.resources.displayMetrics.density).toInt()
         shootingModeList.addItemDecoration(object : RecyclerView.ItemDecoration() {
             override fun getItemOffsets(
@@ -184,8 +188,15 @@ class KeyScreenController(
             if (itemCount == 0) return@post
 
             if (shootingModeList.childCount != itemCount) {
-                if (shootingModeList.paddingLeft != 0 || shootingModeList.paddingRight != 0) {
-                    shootingModeList.setPadding(0, shootingModeList.paddingTop, 0, shootingModeList.paddingBottom)
+                if (shootingModeList.paddingLeft != modeListBasePaddingLeft ||
+                    shootingModeList.paddingRight != modeListBasePaddingRight
+                ) {
+                    shootingModeList.setPadding(
+                        modeListBasePaddingLeft,
+                        shootingModeList.paddingTop,
+                        modeListBasePaddingRight,
+                        shootingModeList.paddingBottom
+                    )
                 }
                 return@post
             }
@@ -197,13 +208,15 @@ class KeyScreenController(
                 contentWidth += layoutManager.getDecoratedMeasuredWidth(child)
             }
 
-            val availableWidth = shootingModeList.width - shootingModeList.paddingLeft - shootingModeList.paddingRight
-            val sidePadding = ((availableWidth - contentWidth) / 2).coerceAtLeast(0)
-            if (shootingModeList.paddingLeft != sidePadding || shootingModeList.paddingRight != sidePadding) {
+            val availableWidth = shootingModeList.width - modeListBasePaddingLeft - modeListBasePaddingRight
+            val extraSidePadding = ((availableWidth - contentWidth) / 2).coerceAtLeast(0)
+            val targetLeft = modeListBasePaddingLeft + extraSidePadding
+            val targetRight = modeListBasePaddingRight + extraSidePadding
+            if (shootingModeList.paddingLeft != targetLeft || shootingModeList.paddingRight != targetRight) {
                 shootingModeList.setPadding(
-                    sidePadding,
+                    targetLeft,
                     shootingModeList.paddingTop,
-                    sidePadding,
+                    targetRight,
                     shootingModeList.paddingBottom
                 )
             }
