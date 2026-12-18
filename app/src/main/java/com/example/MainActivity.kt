@@ -169,13 +169,27 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Do not allow direct launcher/system intents to bypass the permission-free crash screen.
+        if (!intent.getBooleanExtra(DiagnosticActivity.EXTRA_RUN_CAMERA, false)) {
+            CrashReportStore.recordEvent(this, "MainActivity entry redirected to Crash Log screen; Run button has not been pressed")
+            startActivity(Intent(this, DiagnosticActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            })
+            finish()
+            return
+        }
+
         var startupStage = "Applying fullscreen window settings"
+        CrashReportStore.markStage(this, startupStage)
         try {
             enableFullscreen()
             startupStage = "Inflating the camera layout"
+            CrashReportStore.markStage(this, startupStage)
             setContentView(R.layout.main)
 
             startupStage = "Initializing camera services and preferences"
+            CrashReportStore.markStage(this, startupStage)
             prefs = CameraPreferences(this)
             discovery = CameraDiscoveryManager(this)
             saver = MediaStoreSaver(this, WatermarkRenderer(this))
@@ -185,22 +199,27 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             }
 
             startupStage = "Restoring the last camera mode"
+            CrashReportStore.markStage(this, startupStage)
             currentMode = if (prefs.keepCameraMode) prefs.lastShootingMode else ShootingMode.PHOTO
             if (currentMode == ShootingMode.MORE) currentMode = ShootingMode.PHOTO
             isFrontCamera = if (prefs.keepSelfieAngle) prefs.isFrontCamera else false
             currentCameraId = resolveCameraId(isFrontCamera) ?: "0"
 
             startupStage = "Inflating camera UI layers"
+            CrashReportStore.markStage(this, startupStage)
             bindViews()
             startupStage = "Initializing camera controls"
+            CrashReportStore.markStage(this, startupStage)
             setupControllers()
             setupGestures()
             setupSensors()
             setupBackNavigation()
             startupStage = "Loading the latest gallery thumbnail"
+            CrashReportStore.markStage(this, startupStage)
             loadLatestGalleryThumb()
 
             startupStage = "Checking camera permission"
+            CrashReportStore.markStage(this, startupStage)
             ensurePermissions()
         } catch (error: Throwable) {
             if (error is ThreadDeath || error is VirtualMachineError) throw error
@@ -230,90 +249,24 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     private fun showStartupFailure(stage: String, error: Throwable) {
+        if (error is ThreadDeath || error is VirtualMachineError) throw error
+
         startupFailed = true
         cameraOpenInFlight = false
         cameraPreviewReady = false
         cancelCameraOpenWatchdog()
         cameraPausingView?.visibility = View.GONE
+        CrashReportStore.recordHandledFailure(this, stage, error)
+
         if (::engine.isInitialized) {
             runCatching { engine.closeCamera() }
         }
-        val report = buildString {
-            appendLine("Galaxy Camera startup failure")
-            appendLine("Stage: $stage")
-            appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
-            appendLine("Android API: ${android.os.Build.VERSION.SDK_INT}")
-            appendLine("Package: $packageName")
-            appendLine("Display / window bounds: ${windowMetricsSummary()}")
-            appendLine()
-            appendLine(error.stackTraceToString())
-        }
 
-        try {
-            val density = resources.displayMetrics.density
-            fun dp(value: Int) = (value * density).toInt()
-            val root = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(dp(20), dp(24), dp(20), dp(20))
-                setBackgroundColor(Color.BLACK)
-            }
-            val heading = TextView(this).apply {
-                text = "Camera could not start"
-                textSize = 22f
-                setTextColor(Color.WHITE)
-            }
-            val summary = TextView(this).apply {
-                text = "Startup stage: $stage\nCopy the diagnostic report below and share it to identify the exact crash."
-                textSize = 14f
-                setTextColor(Color.LTGRAY)
-                setPadding(0, dp(8), 0, dp(12))
-            }
-            val details = TextView(this).apply {
-                text = report
-                textSize = 12f
-                typeface = android.graphics.Typeface.MONOSPACE
-                setTextColor(Color.WHITE)
-                setTextIsSelectable(true)
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-            }
-            val scroll = android.widget.ScrollView(this).apply {
-                addView(details, android.widget.FrameLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                ))
-            }
-            val actions = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-            }
-            val copyButton = android.widget.Button(this).apply {
-                text = "Copy crash report"
-                setOnClickListener {
-                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Galaxy Camera crash report", report))
-                    Toast.makeText(this@MainActivity, "Crash report copied", Toast.LENGTH_SHORT).show()
-                }
-            }
-            val retryButton = android.widget.Button(this).apply {
-                text = "Retry"
-                setOnClickListener { recreate() }
-            }
-            actions.addView(copyButton, android.widget.LinearLayout.LayoutParams(0, dp(52), 1f))
-            actions.addView(retryButton, android.widget.LinearLayout.LayoutParams(dp(104), dp(52)).apply {
-                leftMargin = dp(8)
-            })
-            root.addView(heading)
-            root.addView(summary)
-            root.addView(scroll, android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            ))
-            root.addView(actions, android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(56)
-            ))
-            setContentView(root)
-        } catch (screenError: Throwable) {
-            android.util.Log.e("GalaxyCameraStartup", "Could not display startup diagnostic screen", screenError)
-            Toast.makeText(this, "Camera startup failed at: $stage. See GalaxyCameraStartup log.", Toast.LENGTH_LONG).show()
-        }
+        android.util.Log.e("GalaxyCameraStartup", "Startup failed at: $stage", error)
+        startActivity(Intent(this, DiagnosticActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        })
+        finish()
     }
 
     private fun enableFullscreen() {
@@ -682,6 +635,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             windowManager.defaultDisplay.rotation
         }
 
+        CrashReportStore.markStage(this, "Opening cameraId=$currentCameraId mode=$currentMode")
         cameraOpenInFlight = true
         cameraPreviewReady = false
         lastCameraRequestId = currentCameraId
@@ -1018,6 +972,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     override fun onCameraOpened(profile: CameraHardwareProfile, previewSize: Size) {
         mainHandler.post {
             try {
+                CrashReportStore.recordEvent(this, "Camera2 preview configured: cameraId=${profile.cameraId}, previewSize=$previewSize")
                 keyScreenController.bindHardwareProfile(profile)
                 applyPreviewAspectRatio()
                 refreshOverlayPreferences()
@@ -1043,6 +998,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             cameraPreviewReady = false
             cancelCameraOpenWatchdog()
             cameraPausingView?.visibility = View.GONE
+            CrashReportStore.recordEvent(this, "Camera2 reported non-fatal error: $message")
             android.util.Log.e("GalaxyCameraStartup", message)
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
