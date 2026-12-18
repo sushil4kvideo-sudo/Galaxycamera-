@@ -2,6 +2,7 @@ package com.example
 
 import android.app.ActivityManager
 import android.app.AlarmManager
+import android.app.ApplicationExitInfo
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Context
@@ -173,11 +174,11 @@ object CrashReportStore {
     }
 
     private fun exitReasonName(reason: Int): String = when (reason) {
-        3 -> "LOW_MEMORY"
-        4 -> "JAVA_CRASH"
-        5 -> "NATIVE_CRASH"
-        6 -> "ANR"
-        7 -> "INITIALIZATION_FAILURE"
+        ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+        ApplicationExitInfo.REASON_CRASH -> "JAVA_CRASH"
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> "NATIVE_CRASH"
+        ApplicationExitInfo.REASON_ANR -> "ANR"
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
         else -> "REASON_$reason"
     }
 
@@ -231,7 +232,10 @@ object CrashReportStore {
             if (newest.timestamp <= previousTimestamp) return
 
             preferences.edit().putLong(LAST_EXIT_TIMESTAMP, newest.timestamp).commit()
-            val abnormal = newest.reason == 4 || newest.reason == 5 || newest.reason == 6 || newest.reason == 7
+            val abnormal = newest.reason == ApplicationExitInfo.REASON_CRASH ||
+                newest.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                newest.reason == ApplicationExitInfo.REASON_ANR ||
+                newest.reason == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
             if (abnormal) {
                 recordSystemExit(
                     context = context,
