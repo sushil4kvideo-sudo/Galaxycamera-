@@ -4,6 +4,8 @@ import android.content.Context
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
+import com.sec.android.app.camera.shootingmode.common.zoomrocker.ZoomRockerView
+import android.content.pm.ActivityInfo
 import androidx.test.core.app.ApplicationProvider
 import com.sec.android.app.camera.data.AspectRatio
 import com.sec.android.app.camera.data.CameraPreferences
@@ -149,6 +151,50 @@ class SamsungCameraRobolectricTest {
             val parent = android.widget.FrameLayout(themed)
             val view = inflater.inflate(layout, parent, false)
             assertNotNull("Samsung preference row failed to inflate: $layout", view)
+        }
+    }
+
+    @Test
+    fun `settings choice dialog rows and video zoom rocker inflate without Samsung device framework`() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val themed = ContextThemeWrapper(base, R.style.AppCompat_ListTheme_FullScreen_Black)
+        val inflater = LayoutInflater.from(themed)
+        val parent = android.widget.FrameLayout(themed)
+
+        val singleChoice = inflater.inflate(R.layout.sesl_select_dialog_singlechoice, parent, false)
+        val multiChoice = inflater.inflate(R.layout.sesl_select_dialog_multichoice, parent, false)
+        assertNotNull("Single-choice CheckedTextView row did not inflate", singleChoice)
+        assertNotNull("Multi-choice CheckedTextView row did not inflate", multiChoice)
+
+        val zoomRocker = ZoomRockerView(themed)
+        assertNotNull("Video zoom rocker did not inflate", zoomRocker.findViewById<View>(R.id.slider))
+        assertNotNull("Video zoom rocker plus button did not inflate", zoomRocker.findViewById<View>(R.id.plus_button))
+        assertNotNull("Video zoom rocker minus button did not inflate", zoomRocker.findViewById<View>(R.id.minus_button))
+    }
+
+    @Test
+    fun `all settings and information activities are locked to portrait`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val packageManager = context.packageManager
+        val activities = listOf(
+            com.sec.android.app.camera.setting.CameraSettingActivity::class.java,
+            com.sec.android.app.camera.setting.SubCameraSettingActivity::class.java,
+            com.sec.android.app.camera.setting.WatermarkActivity::class.java,
+            com.sec.android.app.camera.setting.aboutpage.AboutCameraActivity::class.java,
+            com.sec.android.app.camera.setting.aboutpage.PermissionsActivity::class.java,
+            com.sec.android.app.camera.setting.aboutpage.OpenSourceLicenseActivity::class.java
+        )
+
+        activities.forEach { activityClass ->
+            val info = packageManager.getActivityInfo(
+                android.content.ComponentName(context, activityClass),
+                android.content.pm.PackageManager.GET_META_DATA
+            )
+            assertEquals(
+                "${activityClass.simpleName} must remain portrait",
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                info.screenOrientation
+            )
         }
     }
 
