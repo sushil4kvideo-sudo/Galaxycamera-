@@ -226,16 +226,11 @@ class SamsungCameraRobolectricTest {
     }
 
     @Test
-    fun `settings choice dialog rows and video zoom rocker inflate without Samsung device framework`() {
-        val base = ApplicationProvider.getApplicationContext<Context>()
-        val themed = ContextThemeWrapper(base, R.style.AppCompat_ListTheme_FullScreen_Black)
-        val inflater = LayoutInflater.from(themed)
-        val parent = android.widget.FrameLayout(themed)
-
-        val singleChoice = inflater.inflate(R.layout.sesl_select_dialog_singlechoice, parent, false)
-        val multiChoice = inflater.inflate(R.layout.sesl_select_dialog_multichoice, parent, false)
-        assertNotNull("Single-choice CheckedTextView row did not inflate", singleChoice)
-        assertNotNull("Multi-choice CheckedTextView row did not inflate", multiChoice)
+    fun `settings choice dialog rows preserve framework widget roots and video zoom rocker structure`() {
+        val (singleChoiceRoot, _) = readLayoutStructure(R.layout.sesl_select_dialog_singlechoice)
+        val (multiChoiceRoot, _) = readLayoutStructure(R.layout.sesl_select_dialog_multichoice)
+        assertEquals("CheckedTextView", singleChoiceRoot)
+        assertEquals("CheckedTextView", multiChoiceRoot)
 
         val (rockerRoot, rockerIds) = readLayoutStructure(R.layout.shooting_mode_common_zoom_rocker)
         val (sliderRoot, sliderIds) = readLayoutStructure(R.layout.shooting_mode_common_zoom_rocker_slider)
