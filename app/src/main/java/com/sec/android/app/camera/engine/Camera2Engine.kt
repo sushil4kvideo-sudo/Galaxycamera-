@@ -26,11 +26,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Range
 import android.util.Rational
 import android.util.Size
 import android.view.Surface
+import android.view.SurfaceHolder
 import com.example.CrashReportStore
 import com.sec.android.app.camera.data.CameraHardwareProfile
 import com.sec.android.app.camera.data.CameraPreferences
@@ -39,8 +41,11 @@ import com.sec.android.app.camera.data.ProManualSettings
 import com.sec.android.app.camera.data.ShootingMode
 import com.sec.android.app.camera.data.VideoFps
 import com.sec.android.app.camera.data.VideoResolution
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -69,6 +74,7 @@ class Camera2Engine(
     private var backgroundThread: HandlerThread? = null
     private var backgroundHandler: Handler? = null
     private val sessionExecutor = Executors.newSingleThreadExecutor()
+    private val mainThreadHandler = Handler(Looper.getMainLooper())
 
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
@@ -119,7 +125,7 @@ class Camera2Engine(
     @SuppressLint("MissingPermission")
     fun openCamera(
         cameraId: String,
-        surface: Surface,
+        surfaceHolder: SurfaceHolder,
         targetRatio: Float,
         mode: ShootingMode,
         displayRotation: Int,
@@ -140,6 +146,7 @@ class Camera2Engine(
                 closeCameraInternal()
                 if (requestId != openGeneration.get()) return@post
 
+                var surface = surfaceHolder.surface
                 if (!surface.isValid) {
                     notifyCameraError("Camera preview surface is not ready")
                     return@post
@@ -157,7 +164,6 @@ class Camera2Engine(
                 activeProfile = profile
                 activeCharacteristics = cameraManager.getCameraCharacteristics(cameraId)
                 activeMode = mode
-                previewSurface = surface
                 currentDisplayRotation = displayRotation
                 currentZoom = initialZoom.coerceIn(profile.zoomRange.lower, profile.zoomRange.upper)
                 currentFlash = prefs.flashMode
@@ -165,6 +171,32 @@ class Camera2Engine(
                 val previewSize = discovery.choosePreviewSize(profile, targetRatio)
                 activePreviewSize = previewSize
                 activeAspectRatio = targetRatio
+
+                // Camera2 requires a SurfaceView-backed surface to be fixed to an advertised
+                // SurfaceHolder output size before creating the capture session. This call must
+                // run on the UI thread that owns the SurfaceView; wait only on the camera worker.
+                val sizeApplied = CountDownLatch(1)
+                val sizeError = AtomicReference<Throwable?>(null)
+                val posted = mainThreadHandler.post {
+                    try {
+                        surfaceHolder.setFixedSize(previewSize.width, previewSize.height)
+                    } catch (error: Throwable) {
+                        if (error is ThreadDeath || error is VirtualMachineError) throw error
+                        sizeError.set(error)
+                    } finally {
+                        sizeApplied.countDown()
+                    }
+                }
+                if (!posted || !sizeApplied.await(3, TimeUnit.SECONDS)) {
+                    throw IllegalStateException("Timed out setting the Camera2 preview surface size")
+                }
+                sizeError.get()?.let { throw IllegalStateException("Unable to set the supported preview size", it) }
+                surface = surfaceHolder.surface
+                if (!surface.isValid) {
+                    throw IllegalStateException("Camera preview surface became invalid after setting its output size")
+                }
+                previewSurface = surface
+
                 val captureSize = discovery.chooseCaptureSize(
                     profile,
                     targetRatio,

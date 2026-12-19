@@ -135,6 +135,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     private var lastCameraRequestId: String? = null
     private var lastCameraRequestMode: ShootingMode? = null
     private var lastCameraRequestSurface: Surface? = null
+    private var lastRequestedPreviewAspectRatio: AspectRatio? = null
     private var cameraOpenTimeoutRunnable: Runnable? = null
     private var pendingVideoStartAfterAudioPermission: Boolean = false
     private var isRecording: Boolean = false
@@ -422,8 +423,13 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                 }
                 override fun onQuickSettingChanged() {
                     engine.setFlashMode(prefs.flashMode)
+                    val aspectRatioChanged = lastRequestedPreviewAspectRatio != prefs.aspectRatio
                     applyPreviewAspectRatio()
                     refreshOverlayPreferences()
+                    if (aspectRatioChanged) {
+                        lastRequestedPreviewAspectRatio = prefs.aspectRatio
+                        openActiveCameraIfReady(force = true)
+                    }
                 }
             }
         }
@@ -632,6 +638,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         }
 
         val ratio = aspectRatioFloat(prefs.aspectRatio)
+        lastRequestedPreviewAspectRatio = prefs.aspectRatio
         val rot = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             display?.rotation ?: 0
         } else {
@@ -653,7 +660,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         try {
             engine.openCamera(
                 cameraId = currentCameraId,
-                surface = surface,
+                surfaceHolder = previewSurfaceView.holder,
                 targetRatio = ratio,
                 mode = currentMode,
                 displayRotation = rot,
