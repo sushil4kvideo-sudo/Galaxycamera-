@@ -130,6 +130,7 @@ class Camera2Engine(
         mode: ShootingMode,
         displayRotation: Int,
         initialZoom: Float = 1.0f,
+        previewTargetSize: Size? = null,
     ) {
         CrashReportStore.recordEvent(context, "Camera2 open requested: cameraId=$cameraId mode=$mode targetRatio=$targetRatio")
         val requestId = openGeneration.incrementAndGet()
@@ -168,7 +169,11 @@ class Camera2Engine(
                 currentZoom = initialZoom.coerceIn(profile.zoomRange.lower, profile.zoomRange.upper)
                 currentFlash = prefs.flashMode
 
-                val previewSize = discovery.choosePreviewSize(profile, targetRatio)
+                val previewSize = discovery.choosePreviewSize(
+                    profile,
+                    targetRatio,
+                    preferredSize = previewTargetSize
+                )
                 activePreviewSize = previewSize
                 activeAspectRatio = targetRatio
 
@@ -769,14 +774,30 @@ class Camera2Engine(
         backgroundHandler?.post {
             try {
                 closeRecordingResources()
+                val requestedSize = Size(resolution.width, resolution.height)
                 val chosenSize = CameraStreamSizeSelector.chooseVideoSize(
                     profile.videoSizes,
-                    Size(resolution.width, resolution.height),
+                    requestedSize,
                     targetRatio
                 ) ?: run {
-                    listener?.onCameraError("This camera exposes no supported MediaRecorder video output size")
+                    val available = profile.videoSizes.take(8)
+                        .joinToString { "${it.width}x${it.height}" }
+                        .ifBlank { "none reported by Camera2" }
+                    listener?.onCameraError(
+                        "${resolution.shortLabel} output (${requestedSize.width}x${requestedSize.height}) " +
+                            "is not supported by this camera. Available outputs: $available"
+                    )
+                    CrashReportStore.recordEvent(
+                        context,
+                        "Video size rejected: requested=$requestedSize cameraId=$activeCameraId available=$available"
+                    )
                     return@post
                 }
+                CrashReportStore.recordEvent(
+                    context,
+                    "MediaRecorder output selected: ${chosenSize.width}x${chosenSize.height} " +
+                        "requested=${requestedSize.width}x${requestedSize.height} cameraId=$activeCameraId"
+                )
                 val outUri = saver.createVideoOutputUri(if (slowMotion) "SLOWMO" else "VID") ?: run {
                     listener?.onCameraError("Unable to create MediaStore video entry")
                     return@post

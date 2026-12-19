@@ -8,8 +8,11 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.preference.CheckBoxPreference
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceGroup
 import androidx.preference.SwitchPreferenceCompat
 import com.example.R
 import com.google.android.material.appbar.AppBarLayout
@@ -128,6 +131,7 @@ class CameraSettingActivity : AppCompatActivity() {
             }
 
             syncSwitch(R.string.key_guide_line, prefs.guideLinesEnabled) { prefs.guideLinesEnabled = it }
+            syncSwitch(R.string.key_motion_photo, prefs.motionPhotoEnabled) { prefs.motionPhotoEnabled = it }
             syncSwitch(R.string.key_picture_format, prefs.rawFileEnabled) { prefs.rawFileEnabled = it }
             syncSwitch(R.string.key_location_tag, prefs.locationTagEnabled) { prefs.locationTagEnabled = it }
             syncSwitch(R.string.key_save_as_flipped, prefs.saveAsFlipped) { prefs.saveAsFlipped = it }
@@ -186,7 +190,62 @@ class SubCameraSettingActivity : AppCompatActivity() {
             preferenceManager.sharedPreferencesMode = MODE_PRIVATE
             val xmlRes = arguments?.getInt(EXTRA_XML_RES) ?: R.xml.save_options
             setPreferencesFromResource(xmlRes, rootKey)
+            enablePreferencePersistence(preferenceScreen)
+            bindSubScreenActions(xmlRes)
         }
+
+        private fun bindSubScreenActions(xmlRes: Int) {
+            when (xmlRes) {
+                R.xml.advanced_recording_options_categorized -> {
+                    findPreference<Preference>(getString(R.string.key_log_video))?.setOnPreferenceClickListener {
+                        openPreferenceScreen(R.xml.log, getString(R.string.Title_log_video))
+                        true
+                    }
+                    findPreference<Preference>(getString(R.string.key_apv))?.setOnPreferenceClickListener {
+                        openPreferenceScreen(R.xml.apv, getString(R.string.Title_Apv))
+                        true
+                    }
+                }
+                R.xml.log -> bindExclusiveChoices(
+                    R.string.key_pro_video_mode_only,
+                    R.string.key_video_and_pro_video_modes
+                )
+                R.xml.apv -> {
+                    bindExclusiveChoices(R.string.key_capture_type_hdr, R.string.key_capture_type_log)
+                    bindExclusiveChoices(R.string.key_profile_hq, R.string.key_profile_lq)
+                }
+            }
+        }
+
+        private fun bindExclusiveChoices(firstKey: Int, secondKey: Int) {
+            val first = findPreference<CheckBoxPreference>(getString(firstKey)) ?: return
+            val second = findPreference<CheckBoxPreference>(getString(secondKey)) ?: return
+            first.setOnPreferenceChangeListener { _, newValue ->
+                if (newValue == true) second.isChecked = false
+                true
+            }
+            second.setOnPreferenceChangeListener { _, newValue ->
+                if (newValue == true) first.isChecked = false
+                true
+            }
+        }
+
+        private fun openPreferenceScreen(xmlRes: Int, title: String) {
+            startActivity(Intent(requireContext(), SubCameraSettingActivity::class.java).apply {
+                putExtra(SubCameraSettingActivity.EXTRA_XML_RES, xmlRes)
+                putExtra(SubCameraSettingActivity.EXTRA_TITLE, title)
+            })
+        }
+    }
+}
+
+private fun enablePreferencePersistence(group: PreferenceGroup) {
+    for (index in 0 until group.preferenceCount) {
+        val preference = group.getPreference(index)
+        if (preference !is PreferenceCategory && !preference.key.isNullOrBlank()) {
+            preference.isPersistent = true
+        }
+        if (preference is PreferenceGroup) enablePreferencePersistence(preference)
     }
 }
 

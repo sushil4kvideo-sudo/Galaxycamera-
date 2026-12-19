@@ -16,32 +16,56 @@ import com.sec.android.app.camera.data.LensRole
 import kotlin.math.abs
 
 internal object CameraStreamSizeSelector {
-    fun supportsFps(ranges: List<Range<Int>>, fps: Int): Boolean {
-        return fps > 0 && ranges.any { fps >= it.lower && fps <= it.upper }
-    }
+    fun supportsFps(ranges: List<Range<Int>>, fps: Int): Boolean =
+        fps > 0 && ranges.any { fps >= it.lower && fps <= it.upper }
 
-    fun choosePreviewSize(sizes: List<Size>, targetRatio: Float, maxWidth: Int = 1920): Size? {
+    private fun normalizedRatio(size: Size): Float =
+        maxOf(size.width, size.height).toFloat() /
+            minOf(size.width, size.height).toFloat().coerceAtLeast(1f)
+
+    fun choosePreviewSize(
+        sizes: List<Size>,
+        targetRatio: Float,
+        maxWidth: Int = 1920,
+        preferredSize: Size? = null
+    ): Size? {
         if (sizes.isEmpty() || targetRatio <= 0f) return null
-        val candidates = sizes.filter { it.width <= maxWidth && it.height <= maxWidth }.ifEmpty { sizes }
-        return candidates.minByOrNull { size ->
-            val ratio = size.width.toFloat() / size.height.toFloat().coerceAtLeast(1f)
-            abs(ratio - targetRatio) + abs(size.width - 1440) * 0.00005f
+        val ratioMatched = sizes.filter { abs(normalizedRatio(it) - targetRatio) <= 0.04f }
+        val candidates = ratioMatched.ifEmpty { sizes }
+        if (preferredSize != null) {
+            val targetArea = (preferredSize.width.toLong() * preferredSize.height.toLong())
+                .coerceAtLeast(1L).toFloat()
+            return candidates.minByOrNull { size ->
+                val area = (size.width.toLong() * size.height.toLong()).toFloat()
+                abs(area - targetArea) / targetArea +
+                    abs(normalizedRatio(size) - targetRatio) * 8f
+            }
+        }
+        val capped = candidates.filter { it.width <= maxWidth && it.height <= maxWidth }.ifEmpty { candidates }
+        return capped.minByOrNull { size ->
+            abs(normalizedRatio(size) - targetRatio) + abs(size.width - 1440) * 0.00005f
         }
     }
 
+    /**
+     * Return only an advertised output that meets the requested dimensions.
+     * Falling back to a smaller stream silently recorded 4K selections as 1080p.
+     */
     fun chooseVideoSize(sizes: List<Size>, target: Size, targetRatio: Float): Size? {
         if (sizes.isEmpty() || targetRatio <= 0f) return null
-        val adequate = sizes.filter { it.width >= target.width && it.height >= target.height }
-        val candidates = adequate.ifEmpty { sizes }
+        val adequate = sizes.filter { size ->
+            maxOf(size.width, size.height) >= maxOf(target.width, target.height) &&
+                minOf(size.width, size.height) >= minOf(target.width, target.height) &&
+                abs(normalizedRatio(size) - targetRatio) <= 0.04f
+        }
         val targetArea = (target.width.toLong() * target.height.toLong()).coerceAtLeast(1L).toFloat()
-        return candidates.minByOrNull { size ->
-            val ratio = size.width.toFloat() / size.height.toFloat().coerceAtLeast(1f)
+        return adequate.minByOrNull { size ->
             val area = (size.width.toLong() * size.height.toLong()).toFloat()
-            abs(ratio - targetRatio) * 100f + abs(area - targetArea) / targetArea
+            abs(area - targetArea) / targetArea +
+                abs(normalizedRatio(size) - targetRatio) * 100f
         }
     }
 }
-
 class CameraDiscoveryManager(context: Context) {
 
     private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -79,16 +103,19 @@ class CameraDiscoveryManager(context: Context) {
             val orientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
 
-            val zoomRange = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) ?: Range(1.0f, 1.0f)
+            val reportedZoomRange = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
+            } else null
+            val maxDigitalZoom = (chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1.0f)
+                .coerceAtLeast(1.0f)
+            val hasUsableZoomRatioControl = reportedZoomRange != null &&
+                (reportedZoomRange.upper > 1.01f || reportedZoomRange.lower < 0.99f)
+            val zoomRange = if (hasUsableZoomRatioControl) {
+                reportedZoomRange!!
             } else {
-                val maxDigital = (chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1.0f)
-                    .coerceAtLeast(1.0f)
-                Range(1.0f, maxDigital)
+                Range(1.0f, maxDigitalZoom)
             }
-
-            val supportsZoomRatio = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) != null
+            val supportsZoomRatio = hasUsableZoomRatioControl
 
             val capabilities = chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: IntArray(0)
             val supportsManualSensor = capabilities.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)
@@ -114,9 +141,11 @@ class CameraDiscoveryManager(context: Context) {
             val previewSizes = map.getOutputSizes(SurfaceHolder::class.java)
                 ?.sortedByDescending { it.width.toLong() * it.height.toLong() }
                 .orEmpty()
-            val jpegSizes = map.getOutputSizes(ImageFormat.JPEG)
-                ?.sortedByDescending { it.width.toLong() * it.height.toLong() }
-                .orEmpty()
+            val regularJpegSizes = map.getOutputSizes(ImageFormat.JPEG).orEmpty()
+            val highResolutionJpegSizes = map.getHighResolutionOutputSizes(ImageFormat.JPEG).orEmpty()
+            val jpegSizes = (regularJpegSizes + highResolutionJpegSizes)
+                .distinctBy { "${it.width}x${it.height}" }
+                .sortedByDescending { it.width.toLong() * it.height.toLong() }
             val videoSizes = map.getOutputSizes(MediaRecorder::class.java)
                 ?.sortedByDescending { it.width.toLong() * it.height.toLong() }
                 .orEmpty()

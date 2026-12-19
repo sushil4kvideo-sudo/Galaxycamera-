@@ -278,11 +278,9 @@ class KeyScreenController(
         if (pos >= 0) {
             shootingModeList.smoothScrollToPosition(pos)
         }
-        zoomView?.visibility = if (mode == ShootingMode.PANORAMA || mode == ShootingMode.MORE) {
-            View.INVISIBLE
-        } else {
-            View.VISIBLE
-        }
+        zoomView?.visibility = if (
+            mode == ShootingMode.PANORAMA || mode == ShootingMode.MORE || quickExpanded
+        ) View.INVISIBLE else View.VISIBLE
         refreshQuickSettings()
     }
 
@@ -306,7 +304,7 @@ class KeyScreenController(
         quickCloseBtn?.visibility = View.INVISIBLE
         quickEntryBtn?.visibility = View.VISIBLE
         quickIndicatorArea?.visibility = View.VISIBLE
-        quickListBg?.alpha = 0.65f
+        quickListBg?.alpha = 0.88f
 
         quickEntryBtn?.setOnClickListener { setQuickPanelExpanded(true, animate = true) }
         quickCloseBtn?.setOnClickListener {
@@ -341,6 +339,9 @@ class KeyScreenController(
         if (expanded == quickExpanded && !quickSubListOpen) return
 
         quickExpanded = expanded
+        zoomView?.visibility = if (
+            expanded || currentMode == ShootingMode.PANORAMA || currentMode == ShootingMode.MORE
+        ) View.INVISIBLE else View.VISIBLE
         if (!expanded || quickSubListOpen) hideQuickSubList(animate)
 
         val background = quickListBg
@@ -362,7 +363,7 @@ class KeyScreenController(
 
         if (!animate) {
             background?.layoutParams = background?.layoutParams?.apply { width = targetWidth }
-            background?.alpha = if (expanded) 1f else 0.65f
+            background?.alpha = if (expanded) 1f else 0.88f
             mainList?.apply {
                 visibility = if (expanded) View.VISIBLE else View.INVISIBLE
                 alpha = if (expanded) 1f else 0f
@@ -408,7 +409,7 @@ class KeyScreenController(
                 }
                 start()
             }
-            bg.animate().alpha(if (expanded) 1f else 0.65f).setDuration(200L).start()
+            bg.animate().alpha(if (expanded) 1f else 0.88f).setDuration(200L).start()
         }
 
         if (expanded) {
@@ -634,7 +635,8 @@ class KeyScreenController(
             }
             QuickActionType.ASPECT_RATIO -> {
                 showQuickSubList(
-                    AspectRatio.entries.map { ratio ->
+                    (if (currentMode.isVideoMode) listOf(AspectRatio.RATIO_9_16)
+                    else listOf(AspectRatio.RATIO_3_4)).map { ratio ->
                         val icon = when (ratio) {
                             AspectRatio.RATIO_3_4 -> R.drawable.camera_quick_ic_ratio_3v4
                             AspectRatio.RATIO_9_16 -> R.drawable.camera_quick_ic_ratio_16v9
@@ -772,7 +774,7 @@ class KeyScreenController(
                 animate().cancel()
                 visibility = View.VISIBLE
                 alpha = 0f
-                translationY = offset * 0.65f
+                translationY = offset * 0.88f
                 animate().alpha(1f).translationY(0f)
                     .setDuration(190L)
                     .setInterpolator(DecelerateInterpolator())
@@ -795,7 +797,7 @@ class KeyScreenController(
             }
             zoomShortcutList?.let { shortcuts ->
                 shortcuts.animate().cancel()
-                shortcuts.animate().alpha(0f).translationY(offset * 0.65f)
+                shortcuts.animate().alpha(0f).translationY(offset * 0.88f)
                     .setDuration(130L).withEndAction {
                         shortcuts.visibility = View.INVISIBLE
                         shortcuts.translationY = 0f

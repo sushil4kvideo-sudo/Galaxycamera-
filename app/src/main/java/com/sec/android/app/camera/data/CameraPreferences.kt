@@ -49,7 +49,7 @@ class CameraPreferences(private val context: Context) {
         set(value) = prefs.edit().putInt("photo_resolution", value.ordinal).apply()
 
     var videoResolution: VideoResolution
-        get() = VideoResolution.entries.getOrNull(prefs.getInt("video_resolution", 1)) ?: VideoResolution.FHD_1080P
+        get() = VideoResolution.entries.getOrNull(prefs.getInt("video_resolution", VideoResolution.UHD_4K.ordinal)) ?: VideoResolution.UHD_4K
         set(value) = prefs.edit().putInt("video_resolution", value.ordinal).apply()
 
     var videoFps: VideoFps

@@ -1,6 +1,7 @@
 package com.sec.android.app.camera.controller
 
 import android.content.Context
+import android.util.Size
 import android.view.LayoutInflater
 import android.view.Gravity
 import android.view.View
@@ -242,8 +243,13 @@ class MoreAndMenuController(
         fpsList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
 
         val supportedSizes = VideoResolution.entries.filter { resolution ->
-            profile?.videoSizes?.any { it.width >= resolution.width && it.height >= resolution.height }
-                ?: (resolution != VideoResolution.UHD_8K)
+            profile?.let {
+                CameraStreamSizeSelector.chooseVideoSize(
+                    it.videoSizes,
+                    Size(resolution.width, resolution.height),
+                    16f / 9f
+                ) != null
+            } ?: (resolution != VideoResolution.UHD_8K)
         }
         val supportedFps = listOf(VideoFps.FPS_24, VideoFps.FPS_30, VideoFps.FPS_60).filter { option ->
             profile?.supportedFpsRanges?.let {

@@ -206,6 +206,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             CrashReportStore.markStage(this, startupStage)
             currentMode = if (prefs.keepCameraMode) prefs.lastShootingMode else ShootingMode.PHOTO
             if (currentMode == ShootingMode.MORE) currentMode = ShootingMode.PHOTO
+            enforceModeAspectRatio()
             isFrontCamera = if (prefs.keepSelfieAngle) prefs.isFrontCamera else false
             currentCameraId = resolveCameraId(isFrontCamera) ?: "0"
 
@@ -502,6 +503,8 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                 }
                 override fun onVideoQualityUpdated(resolution: VideoResolution, fps: VideoFps) {
                     keyScreenController.refreshQuickSettings()
+                    applyPreviewAspectRatio()
+                    openActiveCameraIfReady(force = true)
                 }
                 override fun onPhotoResolutionUpdated(resolution: PhotoResolution) {
                     keyScreenController.refreshQuickSettings()
@@ -680,7 +683,11 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             return
         }
 
+        enforceModeAspectRatio()
         val ratio = aspectRatioFloat(prefs.aspectRatio)
+        val previewTargetSize = if (currentMode.isVideoMode) {
+            Size(prefs.videoResolution.width, prefs.videoResolution.height)
+        } else null
         lastRequestedPreviewAspectRatio = prefs.aspectRatio
         val rot = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             display?.rotation ?: 0
@@ -707,7 +714,8 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                 targetRatio = ratio,
                 mode = currentMode,
                 displayRotation = rot,
-                initialZoom = currentZoom
+                initialZoom = currentZoom,
+                previewTargetSize = previewTargetSize
             )
         } catch (error: Throwable) {
             if (error is ThreadDeath || error is VirtualMachineError) throw error
@@ -735,6 +743,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             if (isRecording) stopRecording()
             currentMode = mode
             prefs.lastShootingMode = mode
+            enforceModeAspectRatio()
 
             keyScreenController.setSelectedMode(mode)
             modeController.showMode(mode, engine.activeProfile)
@@ -750,6 +759,11 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     private fun switchToLens(lens: DiscoveredLens) {
+        if (lens.cameraId != currentCameraId ||
+            kotlin.math.abs(lens.cameraZoomRatio - currentZoom) > 0.05f
+        ) {
+            previewAnimationLayer.triggerCameraSwitchBlur()
+        }
         if (lens.cameraId != currentCameraId) {
             currentCameraId = lens.cameraId
             currentZoom = lens.cameraZoomRatio
@@ -927,6 +941,11 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         engine.stopVideoRecording()
         keyScreenController.setRecordingUi(false, false)
         modeController.stopRecordingTimer()
+    }
+
+    private fun enforceModeAspectRatio() {
+        val required = if (currentMode.isVideoMode) AspectRatio.RATIO_9_16 else AspectRatio.RATIO_3_4
+        if (prefs.aspectRatio != required) prefs.aspectRatio = required
     }
 
     private fun applyPreviewAspectRatio() {

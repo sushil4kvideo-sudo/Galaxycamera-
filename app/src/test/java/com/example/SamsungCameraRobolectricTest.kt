@@ -109,6 +109,16 @@ class SamsungCameraRobolectricTest {
     }
 
     @Test
+    fun `video viewfinder prefers the selected high resolution stream before recording`() {
+        val selected = CameraStreamSizeSelector.choosePreviewSize(
+            listOf(Size(1920, 1080), Size(3840, 2160), Size(1280, 720)),
+            16f / 9f,
+            preferredSize = Size(3840, 2160)
+        )
+        assertEquals(Size(3840, 2160), selected)
+    }
+
+    @Test
     fun `video stream selection prefers an advertised matching aspect ratio`() {
         val selected = CameraStreamSizeSelector.chooseVideoSize(
             listOf(Size(3840, 2160), Size(1920, 1440), Size(1920, 1080)),
@@ -132,6 +142,16 @@ class SamsungCameraRobolectricTest {
     fun `video stream selection returns no unsupported made up size`() {
         val selected = CameraStreamSizeSelector.chooseVideoSize(
             emptyList(),
+            Size(VideoResolution.UHD_4K.width, VideoResolution.UHD_4K.height),
+            16f / 9f
+        )
+        assertEquals(null, selected)
+    }
+
+    @Test
+    fun `4K selection never silently falls back to a 1080p recorder output`() {
+        val selected = CameraStreamSizeSelector.chooseVideoSize(
+            listOf(Size(1920, 1080), Size(1280, 720)),
             Size(VideoResolution.UHD_4K.width, VideoResolution.UHD_4K.height),
             16f / 9f
         )
