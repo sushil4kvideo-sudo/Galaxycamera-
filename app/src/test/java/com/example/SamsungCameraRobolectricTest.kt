@@ -2,15 +2,23 @@ package com.example
 
 import android.content.Context
 import android.view.ContextThemeWrapper
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import com.sec.android.app.camera.shootingmode.common.zoomrocker.ZoomRockerView
 import android.content.pm.ActivityInfo
 import androidx.test.core.app.ApplicationProvider
 import com.sec.android.app.camera.data.AspectRatio
 import com.sec.android.app.camera.data.CameraPreferences
 import com.sec.android.app.camera.data.ShootingMode
+import com.sec.android.app.camera.controller.MoreAndMenuController
+import com.sec.android.app.camera.layer.menu.MenuLayerView
+import com.sec.android.app.camera.shootingmode.more.gridlist.MoreGridListView
 import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensShortcutButton
+import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensTextButton
+import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomTickSlider
 import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensShortcutListView
 import com.sec.android.app.camera.engine.CameraDiscoveryManager
 import com.sec.android.app.camera.setting.CameraSettingActivity
@@ -230,4 +238,54 @@ class SamsungCameraRobolectricTest {
         ).setup().get()
         assertNotNull(licenseAct.findViewById<View>(R.id.toolbar))
     }
+    @Test
+    fun `six dot entry opens the real quick settings actions row`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val entry = activity.findViewById<View>(R.id.quick_setting_entry_button)
+        val options = activity.findViewById<View>(R.id.quick_setting_main_list)
+        val close = activity.findViewById<View>(R.id.quick_setting_close_button)
+
+        assertNotNull("Six-dot quick settings entry is missing", entry)
+        assertEquals("Entry must be visible while collapsed", View.VISIBLE, entry.visibility)
+        entry.performClick()
+        assertEquals("Quick settings actions must become visible", View.VISIBLE, options.visibility)
+        assertEquals("Close control must become visible with the actions", View.VISIBLE, close.visibility)
+    }
+
+    @Test
+    fun `More menu exposes its supported shooting modes`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val menuLayer = MenuLayerView(context)
+        val controller = MoreAndMenuController(context, menuLayer, CameraPreferences(context))
+
+        controller.showMoreModes()
+
+        val grid = menuLayer.findViewById<MoreGridListView>(R.id.more_grid_list_view)
+        assertNotNull("More modes grid is missing", grid)
+        assertEquals("More modes grid must be visible", View.VISIBLE, grid.visibility)
+        assertEquals("All supported More modes should be present", 9, grid.adapter?.itemCount)
+        val params = menuLayer.getChildAt(0).layoutParams as FrameLayout.LayoutParams
+        assertEquals(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, params.gravity)
+    }
+
+    @Test
+    fun `zoom row uses Samsung lens pills and the populated original tick slider`() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val themed = ContextThemeWrapper(base, R.style.AppCompat_ListTheme_FullScreen_Black)
+        val inflater = LayoutInflater.from(themed)
+        val parent = FrameLayout(themed)
+
+        val lensPill = inflater.inflate(R.layout.zoom_lens_text_button, parent, false)
+        assertTrue("Main zoom row must use Samsung's animated lens pill", lensPill is ZoomLensTextButton)
+
+        val shortcutItem = inflater.inflate(R.layout.key_screen_zoom_shortcut_list_item, parent, false)
+        assertNotNull("Zoom slider shortcut item is missing its label button", shortcutItem.findViewById<View>(R.id.button))
+
+        val tickSlider = inflater.inflate(R.layout.zoom_tick_slider, parent, false) as ZoomTickSlider
+        tickSlider.setRange(0.6f, 10.0f)
+        val tickLayout = tickSlider.findViewById<LinearLayout>(R.id.tick_slider_layout)
+        assertNotNull("Original zoom tick track is missing", tickLayout)
+        assertEquals("Original zoom track should populate its tick marks", 25, tickLayout.childCount)
+    }
+
 }

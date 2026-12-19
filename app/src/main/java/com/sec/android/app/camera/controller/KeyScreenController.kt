@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.Gravity
+import android.view.animation.DecelerateInterpolator
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -19,6 +21,7 @@ import com.sec.android.app.camera.data.CameraHardwareProfile
 import com.sec.android.app.camera.data.CameraPreferences
 import com.sec.android.app.camera.data.DiscoveredLens
 import com.sec.android.app.camera.data.FlashMode
+import com.sec.android.app.camera.data.LensRole
 import com.sec.android.app.camera.data.ShootingMode
 import com.sec.android.app.camera.data.TimerMode
 import com.sec.android.app.camera.data.VideoFps
@@ -257,23 +260,93 @@ class KeyScreenController(
     private fun setupQuickSettings() {
         quickIndicatorList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
         quickMainList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
-        quickEntryBtn?.visibility = View.VISIBLE
-        quickListArea?.visibility = View.GONE
 
-        quickEntryBtn?.setOnClickListener {
-            setQuickPanelExpanded(true)
-        }
-        quickCloseBtn?.setOnClickListener {
-            setQuickPanelExpanded(false)
-        }
+        // The floating six-dot entry is a child of quick_setting_list_area. Keep the
+        // host visible while swapping the entry and the expanded actions list.
+        quickSettingView?.visibility = View.VISIBLE
+        quickListArea?.visibility = View.VISIBLE
+        quickMainList?.visibility = View.INVISIBLE
+        quickCloseBtn?.visibility = View.INVISIBLE
+        quickEntryBtn?.visibility = View.VISIBLE
+        quickIndicatorArea?.visibility = View.VISIBLE
+
+        quickEntryBtn?.setOnClickListener { setQuickPanelExpanded(true) }
+        quickCloseBtn?.setOnClickListener { setQuickPanelExpanded(false) }
         refreshQuickSettings()
     }
 
     fun setQuickPanelExpanded(expanded: Boolean) {
+        if (quickExpanded == expanded) return
         quickExpanded = expanded
-        quickListArea?.visibility = if (expanded) View.VISIBLE else View.GONE
-        quickEntryBtn?.visibility = if (expanded) View.GONE else View.VISIBLE
-        quickIndicatorArea?.visibility = if (expanded) View.INVISIBLE else View.VISIBLE
+        val offset = 22f * context.resources.displayMetrics.density
+        quickListArea?.visibility = View.VISIBLE
+
+        if (expanded) {
+            quickEntryBtn?.animate()?.cancel()
+            quickEntryBtn?.visibility = View.GONE
+            quickMainList?.apply {
+                animate().cancel()
+                visibility = View.VISIBLE
+                alpha = 0f
+                translationX = offset
+                animate().alpha(1f).translationX(0f)
+                    .setDuration(210L)
+                    .setInterpolator(DecelerateInterpolator(1.3f))
+                    .start()
+            }
+            quickCloseBtn?.apply {
+                animate().cancel()
+                visibility = View.VISIBLE
+                alpha = 0f
+                scaleX = 0.82f
+                scaleY = 0.82f
+                animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .setDuration(190L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            quickIndicatorArea?.let { area ->
+                area.animate().cancel()
+                area.animate().alpha(0f).setDuration(120L).withEndAction {
+                    area.visibility = View.INVISIBLE
+                }.start()
+            }
+        } else {
+            quickMainList?.let { list ->
+                list.animate().cancel()
+                list.animate().alpha(0f).translationX(offset).setDuration(140L).withEndAction {
+                    list.visibility = View.INVISIBLE
+                    list.translationX = 0f
+                }.start()
+            }
+            quickCloseBtn?.let { close ->
+                close.animate().cancel()
+                close.animate().alpha(0f).scaleX(0.82f).scaleY(0.82f)
+                    .setDuration(130L).withEndAction {
+                        close.visibility = View.INVISIBLE
+                        close.alpha = 1f
+                        close.scaleX = 1f
+                        close.scaleY = 1f
+                    }.start()
+            }
+            quickEntryBtn?.apply {
+                animate().cancel()
+                visibility = View.VISIBLE
+                alpha = 0f
+                scaleX = 0.82f
+                scaleY = 0.82f
+                animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .setDuration(190L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            quickIndicatorArea?.apply {
+                animate().cancel()
+                visibility = View.VISIBLE
+                alpha = 0f
+                animate().alpha(1f).setDuration(180L).start()
+            }
+        }
     }
 
     fun refreshQuickSettings() {
@@ -401,26 +474,39 @@ class KeyScreenController(
     private fun setupZoomBar() {
         zoomLensList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
         zoomShortcutList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
-        zoomSliderLayout?.visibility = View.GONE
+        zoomSliderLayout?.apply {
+            visibility = View.GONE
+            alpha = 0f
+        }
+        zoomShortcutList?.apply {
+            visibility = View.INVISIBLE
+            alpha = 0f
+        }
 
+        // Inflate the bundled Samsung slider XML. A bare ZoomTickSlider(context) has
+        // no tick_slider_layout child, so it cannot render the original tick marks.
         zoomSliderWrapper?.let { wrapper ->
-            val slider = ZoomTickSlider(context).apply {
-                layoutParams = FrameLayout.LayoutParams(
+            if (wrapper.childCount == 0) {
+                val slider = LayoutInflater.from(context).inflate(
+                    R.layout.zoom_tick_slider, wrapper, false
+                ) as ZoomTickSlider
+                slider.layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER
                 )
-                onZoomRatioSelected = { z ->
+                slider.onZoomRatioSelected = { z ->
                     setZoomDisplay(z)
                     callback?.onZoomChanged(z)
                 }
+                wrapper.addView(slider)
+                zoomTickSlider = slider
+            } else {
+                zoomTickSlider = wrapper.getChildAt(0) as? ZoomTickSlider
             }
-            wrapper.addView(slider)
-            zoomTickSlider = slider
         }
 
-        zoomTextView?.setOnClickListener {
-            toggleZoomSlider(!isZoomSliderVisible)
-        }
+        zoomTextView?.setOnClickListener { toggleZoomSlider(!isZoomSliderVisible) }
         zoomLensLayout?.setOnLongClickListener {
             toggleZoomSlider(true)
             true
@@ -428,9 +514,61 @@ class KeyScreenController(
     }
 
     fun toggleZoomSlider(show: Boolean) {
+        if (isZoomSliderVisible == show) return
         isZoomSliderVisible = show
-        zoomSliderLayout?.visibility = if (show) View.VISIBLE else View.GONE
-        zoomLensLayout?.visibility = if (show) View.INVISIBLE else View.VISIBLE
+        val offset = 12f * context.resources.displayMetrics.density
+
+        if (show) {
+            zoomSliderLayout?.apply {
+                animate().cancel()
+                visibility = View.VISIBLE
+                alpha = 0f
+                translationY = offset
+                animate().alpha(1f).translationY(0f)
+                    .setDuration(190L)
+                    .setInterpolator(DecelerateInterpolator(1.2f))
+                    .start()
+            }
+            zoomLensLayout?.let { lensLayout ->
+                lensLayout.animate().cancel()
+                lensLayout.animate().alpha(0f).setDuration(130L).withEndAction {
+                    lensLayout.visibility = View.INVISIBLE
+                }.start()
+            }
+            zoomShortcutList?.apply {
+                animate().cancel()
+                visibility = View.VISIBLE
+                alpha = 0f
+                translationY = offset * 0.65f
+                animate().alpha(1f).translationY(0f)
+                    .setDuration(190L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+        } else {
+            zoomSliderLayout?.let { sliderLayout ->
+                sliderLayout.animate().cancel()
+                sliderLayout.animate().alpha(0f).translationY(offset)
+                    .setDuration(140L).withEndAction {
+                        sliderLayout.visibility = View.GONE
+                        sliderLayout.translationY = 0f
+                    }.start()
+            }
+            zoomLensLayout?.apply {
+                animate().cancel()
+                visibility = View.VISIBLE
+                alpha = 0f
+                animate().alpha(1f).setDuration(180L).start()
+            }
+            zoomShortcutList?.let { shortcuts ->
+                shortcuts.animate().cancel()
+                shortcuts.animate().alpha(0f).translationY(offset * 0.65f)
+                    .setDuration(130L).withEndAction {
+                        shortcuts.visibility = View.INVISIBLE
+                        shortcuts.translationY = 0f
+                    }.start()
+            }
+        }
     }
 
     fun bindHardwareProfile(profile: CameraHardwareProfile) {
@@ -439,7 +577,40 @@ class KeyScreenController(
         currentLenses = profile.discoveredRearLenses
         zoomTickSlider?.setRange(minZoomLimit, maxZoomLimit)
 
-        zoomLensList?.adapter = ZoomLensAdapter(currentLenses, currentZoomRatio) { lens ->
+        val fallbackLenses = buildList {
+            val candidates = listOf(0.6f, 1.0f, 2.0f, 3.0f, 5.0f, 10.0f)
+                .filter { it >= minZoomLimit - 0.02f && it <= maxZoomLimit + 0.02f }
+                .toMutableList()
+            if (minZoomLimit > 1.02f && candidates.none { abs(it - minZoomLimit) < 0.02f }) {
+                candidates.add(0, minZoomLimit)
+            }
+            if (candidates.isEmpty()) candidates.add(minZoomLimit)
+            candidates.forEach { ratio ->
+                val role = when {
+                    ratio < 0.8f -> LensRole.ULTRA_WIDE
+                    ratio < 1.5f -> LensRole.WIDE
+                    ratio < 2.5f -> LensRole.TELE_2X
+                    ratio < 4.0f -> LensRole.TELE_3X
+                    ratio < 7.0f -> LensRole.TELE_5X
+                    else -> LensRole.TELE_10X
+                }
+                val label = if (ratio < 1.0f) String.format("%.1f", ratio)
+                    else if (abs(ratio - ratio.toInt()) < 0.02f) ratio.toInt().toString()
+                    else String.format("%.1f", ratio)
+                add(
+                    DiscoveredLens(
+                        cameraId = profile.cameraId,
+                        physicalId = null,
+                        role = role,
+                        zoomRatio = ratio,
+                        focalLengthMm = 0f,
+                        label = label
+                    )
+                )
+            }
+        }
+        val rowLenses = currentLenses.ifEmpty { fallbackLenses }
+        zoomLensList?.adapter = ZoomLensAdapter(rowLenses, currentZoomRatio) { lens ->
             setZoomDisplay(lens.zoomRatio)
             callback?.onLensSelected(lens)
         }
@@ -518,6 +689,15 @@ class KeyScreenController(
                     if (isSelected) R.color.pro_button_text_active else R.color.shooting_mode_text_color
                 )
             )
+            holder.btn.animate().cancel()
+            holder.btn.scaleX = if (isSelected) 1.04f else 1f
+            holder.btn.scaleY = if (isSelected) 1.04f else 1f
+            holder.btn.animate()
+                .scaleX(if (isSelected) 1.04f else 1f)
+                .scaleY(if (isSelected) 1.04f else 1f)
+                .setDuration(160L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
 
             // The Samsung row contains a second, full-ratio text button layered over the
             // standard label. Both are real clickable Button subclasses; wiring only the first
@@ -575,27 +755,22 @@ class KeyScreenController(
         }
 
         inner class VH(view: View) : RecyclerView.ViewHolder(view) {
-            val button: Button = view.findViewById(R.id.button)
+            val button: com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensTextButton =
+                view as com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensTextButton
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val v = LayoutInflater.from(parent.context)
-                .inflate(R.layout.key_screen_zoom_shortcut_button, parent, false)
+                .inflate(R.layout.zoom_lens_text_button, parent, false)
             return VH(v)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val lens = lenses[position]
             val closest = lenses.minByOrNull { abs(it.zoomRatio - activeZoom) } == lens
-            holder.button.text = if (closest) "${lens.label}x" else lens.label
-            holder.button.isSelected = closest
-            holder.button.setTextColor(
-                ContextCompat.getColor(
-                    context,
-                    if (closest) R.color.zoom_main_text_color else R.color.default_text_color
-                )
-            )
-            holder.button.setOnClickListener { onClick(lens) }
+            holder.button.bind(lens.label, closest)
+            holder.itemView.contentDescription = "${lens.label}x zoom"
+            holder.itemView.setOnClickListener { onClick(lens) }
         }
 
         override fun getItemCount(): Int = lenses.size

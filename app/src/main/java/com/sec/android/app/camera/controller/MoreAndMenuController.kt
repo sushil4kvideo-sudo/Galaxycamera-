@@ -2,9 +2,12 @@ package com.sec.android.app.camera.controller
 
 import android.content.Context
 import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
@@ -40,20 +43,70 @@ class MoreAndMenuController(
     var isMenuShowing: Boolean = false
         private set
 
-    fun closeMenu() {
+    private var activeMenuView: View? = null
+
+    private fun clearMenuContainer() {
+        activeMenuView?.animate()?.cancel()
         menuLayer.removeAllViews()
-        menuLayer.visibility = View.GONE
+        activeMenuView = null
+    }
+
+    private fun animateMenuIn(view: View) {
+        view.animate().cancel()
+        view.alpha = 0f
+        view.translationY = 26f * context.resources.displayMetrics.density
+        view.scaleX = 0.98f
+        view.scaleY = 0.98f
+        view.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(230L)
+            .setInterpolator(DecelerateInterpolator(1.35f))
+            .start()
+    }
+
+    fun closeMenu() {
+        if (!isMenuShowing) return
         isMenuShowing = false
-        callback?.onMenuClosed()
+        val closingView = activeMenuView ?: menuLayer.getChildAt(0)
+        if (closingView == null) {
+            menuLayer.visibility = View.GONE
+            callback?.onMenuClosed()
+            return
+        }
+
+        closingView.animate().cancel()
+        closingView.animate()
+            .alpha(0f)
+            .translationY(18f * context.resources.displayMetrics.density)
+            .scaleX(0.985f)
+            .scaleY(0.985f)
+            .setDuration(155L)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                menuLayer.removeView(closingView)
+                if (activeMenuView === closingView) activeMenuView = null
+                if (menuLayer.childCount == 0) menuLayer.visibility = View.GONE
+                callback?.onMenuClosed()
+            }
+            .start()
     }
 
     fun showMoreModes() {
-        menuLayer.removeAllViews()
+        clearMenuContainer()
         val view = LayoutInflater.from(context)
             .inflate(R.layout.menu_shooting_mode_chooser_layout, menuLayer, false)
+        (view.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+            params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            view.layoutParams = params
+        }
         menuLayer.addView(view)
+        activeMenuView = view
         menuLayer.visibility = View.VISIBLE
         isMenuShowing = true
+        animateMenuIn(view)
 
         val gridList = view.findViewById<MoreGridListView>(R.id.more_grid_list_view)
         val linearList = view.findViewById<MoreLinearListView>(R.id.more_linear_list_view)
@@ -65,6 +118,11 @@ class MoreAndMenuController(
 
         var editMode = false
         val pinnedIds = prefs.pinnedModes.toMutableList()
+        editLayout?.visibility = View.GONE
+        normalLayout?.visibility = View.VISIBLE
+        gridList.visibility = View.VISIBLE
+        linearList.visibility = if (pinnedIds.isEmpty()) View.GONE else View.VISIBLE
+        dragArea?.visibility = View.GONE
         val allMoreModes = listOf(
             ShootingMode.PRO,
             ShootingMode.PRO_VIDEO,
@@ -85,6 +143,8 @@ class MoreAndMenuController(
                 allMoreModes
             }
 
+            gridList.visibility = View.VISIBLE
+            linearList.visibility = if (pinnedIds.isEmpty()) View.GONE else View.VISIBLE
             gridList.adapter = MoreGridAdapter(gridModes) { mode ->
                 if (editMode) {
                     if (mode.id !in pinnedIds) {
@@ -106,16 +166,35 @@ class MoreAndMenuController(
 
         editBtn?.setOnClickListener {
             editMode = true
-            normalLayout?.visibility = View.GONE
-            editLayout?.visibility = View.VISIBLE
+            normalLayout?.animate()?.cancel()
+            normalLayout?.animate()?.alpha(0f)?.setDuration(100L)?.withEndAction {
+                normalLayout?.visibility = View.GONE
+                editLayout?.apply {
+                    visibility = View.VISIBLE
+                    alpha = 0f
+                    translationY = 8f
+                    animate().alpha(1f).translationY(0f).setDuration(160L)
+                        .setInterpolator(DecelerateInterpolator()).start()
+                }
+            }?.start()
+            saveBtn?.visibility = View.VISIBLE
             dragArea?.visibility = View.VISIBLE
             refreshLists()
         }
         saveBtn?.setOnClickListener {
             editMode = false
             prefs.pinnedModes = pinnedIds
-            normalLayout?.visibility = View.VISIBLE
-            editLayout?.visibility = View.GONE
+            editLayout?.animate()?.cancel()
+            editLayout?.animate()?.alpha(0f)?.setDuration(100L)?.withEndAction {
+                editLayout?.visibility = View.GONE
+                normalLayout?.apply {
+                    visibility = View.VISIBLE
+                    alpha = 0f
+                    animate().alpha(1f).setDuration(160L)
+                        .setInterpolator(DecelerateInterpolator()).start()
+                }
+            }?.start()
+            saveBtn?.visibility = View.INVISIBLE
             dragArea?.visibility = View.GONE
             callback?.onPinnedModesUpdated()
             refreshLists()
@@ -128,12 +207,14 @@ class MoreAndMenuController(
     }
 
     fun showVideoResolutionMenu(profile: CameraHardwareProfile?) {
-        menuLayer.removeAllViews()
+        clearMenuContainer()
         val view = LayoutInflater.from(context)
             .inflate(R.layout.menu_video_resolution_chooser_menu, menuLayer, false)
         menuLayer.addView(view)
+        activeMenuView = view
         menuLayer.visibility = View.VISIBLE
         isMenuShowing = true
+        animateMenuIn(view)
 
         view.findViewById<ImageButton>(R.id.menu_close_button)?.setOnClickListener { closeMenu() }
         val sizeList = view.findViewById<RecyclerView>(R.id.size_list)
@@ -174,12 +255,14 @@ class MoreAndMenuController(
     }
 
     fun showFilterMenu() {
-        menuLayer.removeAllViews()
+        clearMenuContainer()
         val view = LayoutInflater.from(context)
             .inflate(R.layout.menu_effects_filter_list, menuLayer, false)
         menuLayer.addView(view)
+        activeMenuView = view
         menuLayer.visibility = View.VISIBLE
         isMenuShowing = true
+        animateMenuIn(view)
 
         val filterRecycler = view.findViewById<FilterCenterFocusRecyclerView>(R.id.filter_list)
             ?: findRecyclerView(view)
