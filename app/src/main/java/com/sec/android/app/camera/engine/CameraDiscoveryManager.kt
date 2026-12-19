@@ -53,12 +53,14 @@ internal object CameraStreamSizeSelector {
      */
     fun chooseVideoSize(sizes: List<Size>, target: Size, targetRatio: Float): Size? {
         if (sizes.isEmpty() || targetRatio <= 0f) return null
+        val targetArea = (target.width.toLong() * target.height.toLong()).coerceAtLeast(1L).toFloat()
         val adequate = sizes.filter { size ->
+            val area = (size.width.toLong() * size.height.toLong()).toFloat()
             maxOf(size.width, size.height) >= maxOf(target.width, target.height) &&
                 minOf(size.width, size.height) >= minOf(target.width, target.height) &&
+                area <= targetArea * 1.10f &&
                 abs(normalizedRatio(size) - targetRatio) <= 0.04f
         }
-        val targetArea = (target.width.toLong() * target.height.toLong()).coerceAtLeast(1L).toFloat()
         return adequate.minByOrNull { size ->
             val area = (size.width.toLong() * size.height.toLong()).toFloat()
             abs(area - targetArea) / targetArea +
@@ -141,8 +143,8 @@ class CameraDiscoveryManager(context: Context) {
             val previewSizes = map.getOutputSizes(SurfaceHolder::class.java)
                 ?.sortedByDescending { it.width.toLong() * it.height.toLong() }
                 .orEmpty()
-            val regularJpegSizes = map.getOutputSizes(ImageFormat.JPEG).orEmpty()
-            val highResolutionJpegSizes = map.getHighResolutionOutputSizes(ImageFormat.JPEG).orEmpty()
+            val regularJpegSizes = map.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty()
+            val highResolutionJpegSizes = map.getHighResolutionOutputSizes(ImageFormat.JPEG)?.toList().orEmpty()
             val jpegSizes = (regularJpegSizes + highResolutionJpegSizes)
                 .distinctBy { "${it.width}x${it.height}" }
                 .sortedByDescending { it.width.toLong() * it.height.toLong() }
@@ -304,9 +306,18 @@ class CameraDiscoveryManager(context: Context) {
         return lenses.distinctBy { "${it.cameraId}_${it.role}" }.sortedBy { it.zoomRatio }
     }
 
-    fun choosePreviewSize(profile: CameraHardwareProfile, targetRatio: Float, maxWidth: Int = 1920): Size {
-        return CameraStreamSizeSelector.choosePreviewSize(profile.previewSizes, targetRatio, maxWidth)
-            ?: profile.previewSizes.first()
+    fun choosePreviewSize(
+        profile: CameraHardwareProfile,
+        targetRatio: Float,
+        maxWidth: Int = 1920,
+        preferredSize: Size? = null
+    ): Size {
+        return CameraStreamSizeSelector.choosePreviewSize(
+            profile.previewSizes,
+            targetRatio,
+            maxWidth,
+            preferredSize
+        ) ?: profile.previewSizes.first()
     }
 
     fun chooseCaptureSize(

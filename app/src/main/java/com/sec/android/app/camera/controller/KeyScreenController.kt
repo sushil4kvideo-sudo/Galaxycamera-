@@ -774,7 +774,7 @@ class KeyScreenController(
                 animate().cancel()
                 visibility = View.VISIBLE
                 alpha = 0f
-                translationY = offset * 0.88f
+                translationY = offset * 0.65f
                 animate().alpha(1f).translationY(0f)
                     .setDuration(190L)
                     .setInterpolator(DecelerateInterpolator())
@@ -797,7 +797,7 @@ class KeyScreenController(
             }
             zoomShortcutList?.let { shortcuts ->
                 shortcuts.animate().cancel()
-                shortcuts.animate().alpha(0f).translationY(offset * 0.88f)
+                shortcuts.animate().alpha(0f).translationY(offset * 0.65f)
                     .setDuration(130L).withEndAction {
                         shortcuts.visibility = View.INVISIBLE
                         shortcuts.translationY = 0f
