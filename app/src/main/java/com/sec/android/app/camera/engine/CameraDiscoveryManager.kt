@@ -58,7 +58,7 @@ internal object CameraStreamSizeSelector {
             val area = (size.width.toLong() * size.height.toLong()).toFloat()
             maxOf(size.width, size.height) >= maxOf(target.width, target.height) &&
                 minOf(size.width, size.height) >= minOf(target.width, target.height) &&
-                area <= targetArea * 1.10f &&
+                area <= targetArea * 1.75f &&
                 abs(normalizedRatio(size) - targetRatio) <= 0.04f
         }
         return adequate.minByOrNull { size ->

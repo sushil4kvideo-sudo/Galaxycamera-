@@ -131,7 +131,6 @@ class CameraSettingActivity : AppCompatActivity() {
             }
 
             syncSwitch(R.string.key_guide_line, prefs.guideLinesEnabled) { prefs.guideLinesEnabled = it }
-            syncSwitch(R.string.key_motion_photo, prefs.motionPhotoEnabled) { prefs.motionPhotoEnabled = it }
             syncSwitch(R.string.key_picture_format, prefs.rawFileEnabled) { prefs.rawFileEnabled = it }
             syncSwitch(R.string.key_location_tag, prefs.locationTagEnabled) { prefs.locationTagEnabled = it }
             syncSwitch(R.string.key_save_as_flipped, prefs.saveAsFlipped) { prefs.saveAsFlipped = it }
