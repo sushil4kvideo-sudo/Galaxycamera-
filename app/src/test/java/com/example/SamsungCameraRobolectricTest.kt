@@ -347,7 +347,12 @@ class SamsungCameraRobolectricTest {
         holder.itemView.performClick()
 
         assertEquals("A new panel must close the quick tray", View.INVISIBLE, recycler.visibility)
-        assertNotNull("Filter menu should open", activity.findViewById<View>(R.id.filter_list))
+        val filterContainer = activity.findViewById<View>(R.id.menu_effects_filter_list_container)
+        val filterList = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.list)
+        assertNotNull("Filter menu container should be inflated", filterContainer)
+        assertEquals("Filter menu container should be visible", View.VISIBLE, filterContainer.visibility)
+        assertNotNull("Filter menu RecyclerView should be inflated", filterList)
+        assertNotNull("Filter menu RecyclerView should have an adapter", filterList.adapter)
     }
 
     @Test

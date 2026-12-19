@@ -334,7 +334,11 @@ class MoreAndMenuController(
         isMenuShowing = true
         animateMenuIn(view)
 
-        val filterRecycler = view.findViewById<FilterCenterFocusRecyclerView>(R.id.filter_list)
+        // The bundled Samsung layout keeps this container INVISIBLE until its owner opens it.
+        // This controller owns the floating filter panel, so explicitly reveal the real content.
+        view.findViewById<View>(R.id.menu_effects_filter_list_container)?.visibility = View.VISIBLE
+
+        val filterRecycler = view.findViewById<FilterCenterFocusRecyclerView>(R.id.list)
             ?: findRecyclerView(view)
         filterRecycler?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
         filterRecycler?.adapter = FilterAdapter(FilterPreset.entries, prefs.activeFilter) { preset ->
