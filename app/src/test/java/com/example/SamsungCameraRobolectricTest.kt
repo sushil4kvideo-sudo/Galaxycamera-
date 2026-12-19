@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.util.Size
+import android.util.Range
 import com.sec.android.app.camera.shootingmode.common.zoomrocker.ZoomRockerView
 import android.content.pm.ActivityInfo
 import androidx.test.core.app.ApplicationProvider
@@ -77,6 +78,16 @@ class SamsungCameraRobolectricTest {
             4f / 3f
         )
         assertEquals(Size(1920, 1440), selected)
+    }
+
+    @Test
+    fun `frame rate options must fall inside an advertised fps range`() {
+        val ranges = listOf(Range(30, 60), Range(120, 120))
+        assertEquals(false, CameraStreamSizeSelector.supportsFps(ranges, 24))
+        assertEquals(true, CameraStreamSizeSelector.supportsFps(ranges, 30))
+        assertEquals(true, CameraStreamSizeSelector.supportsFps(ranges, 60))
+        assertEquals(true, CameraStreamSizeSelector.supportsFps(ranges, 120))
+        assertEquals(false, CameraStreamSizeSelector.supportsFps(ranges, 240))
     }
 
     @Test

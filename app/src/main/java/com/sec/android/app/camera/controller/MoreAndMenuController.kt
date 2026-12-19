@@ -22,6 +22,7 @@ import com.sec.android.app.camera.data.ShootingMode
 import com.sec.android.app.camera.data.VideoFps
 import com.sec.android.app.camera.data.VideoResolution
 import com.sec.android.app.camera.layer.menu.MenuLayerView
+import com.sec.android.app.camera.engine.CameraStreamSizeSelector
 import com.sec.android.app.camera.layer.menu.effects.abstraction.FilterCenterFocusRecyclerView
 import com.sec.android.app.camera.shootingmode.more.gridlist.MoreGridListView
 import com.sec.android.app.camera.shootingmode.more.linearlist.MoreLinearListView
@@ -229,7 +230,7 @@ class MoreAndMenuController(
                 ?: (res != VideoResolution.UHD_8K)
         }
         val supportedFps = listOf(VideoFps.FPS_24, VideoFps.FPS_30, VideoFps.FPS_60).filter { f ->
-            profile?.supportedFpsRanges?.any { it.upper >= f.fps } ?: (f != VideoFps.FPS_60)
+            profile?.supportedFpsRanges?.let { CameraStreamSizeSelector.supportsFps(it, f.fps) } ?: (f != VideoFps.FPS_60)
         }
 
         fun updateSummary() {

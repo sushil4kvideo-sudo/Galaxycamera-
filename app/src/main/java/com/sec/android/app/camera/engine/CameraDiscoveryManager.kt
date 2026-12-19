@@ -16,6 +16,10 @@ import com.sec.android.app.camera.data.LensRole
 import kotlin.math.abs
 
 internal object CameraStreamSizeSelector {
+    fun supportsFps(ranges: List<Range<Int>>, fps: Int): Boolean {
+        return fps > 0 && ranges.any { fps >= it.lower && fps <= it.upper }
+    }
+
     fun choosePreviewSize(sizes: List<Size>, targetRatio: Float, maxWidth: Int = 1920): Size? {
         if (sizes.isEmpty() || targetRatio <= 0f) return null
         val candidates = sizes.filter { it.width <= maxWidth && it.height <= maxWidth }.ifEmpty { sizes }
