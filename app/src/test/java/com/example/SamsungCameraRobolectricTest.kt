@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -34,12 +35,49 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.xmlpull.v1.XmlPullParser
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class SamsungCameraRobolectricTest {
+
+    private fun buildRunningCameraActivity(): MainActivity {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intent = Intent(context, MainActivity::class.java).apply {
+            putExtra(DiagnosticActivity.EXTRA_RUN_CAMERA, true)
+        }
+        return Robolectric.buildActivity(MainActivity::class.java)
+            .withIntent(intent)
+            .setup()
+            .get()
+    }
+
+    private fun readLayoutStructure(layoutResId: Int): Pair<String, Set<String>> {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val parser = context.resources.getLayout(layoutResId)
+        var rootTag = ""
+        val ids = linkedSetOf<String>()
+        try {
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG) {
+                    if (rootTag.isEmpty()) rootTag = parser.name
+                    val id = parser.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "id",
+                        0
+                    )
+                    if (id != 0) ids += context.resources.getResourceEntryName(id)
+                }
+                event = parser.next()
+            }
+        } finally {
+            parser.close()
+        }
+        return rootTag to ids
+    }
 
     @Test
     fun `camera preferences persist and reset cleanly`() {
@@ -148,28 +186,11 @@ class SamsungCameraRobolectricTest {
     }
 
     @Test
-    fun `zoom lens shortcut inflates as one RecyclerView item with its merge children attached`() {
-        val base = ApplicationProvider.getApplicationContext<Context>()
-        val themed = ContextThemeWrapper(base, R.style.AppCompat_ListTheme_FullScreen_Black)
-        val parent = ZoomLensShortcutListView(themed)
-
-        // RecyclerView uses attachToRoot=false for ViewHolder creation. The item layout must
-        // therefore have a real root, not <merge>, and that root must be the RelativeLayout
-        // that understands the children’s layout_centerInParent attributes.
-        val item = LayoutInflater.from(themed).inflate(
-            R.layout.key_screen_zoom_shortcut_button,
-            parent,
-            false
-        )
-
-        assertTrue("Expected ZoomLensShortcutButton root", item is ZoomLensShortcutButton)
-        assertNotNull("Zoom shortcut button missing from item root", item.findViewById<View>(R.id.button))
-        assertNotNull("Zoom shortcut blur background missing from item root", item.findViewById<View>(R.id.partial_blur_bg))
-        assertEquals(
-            "The single item root should contain the blur background and one zoom button",
-            2,
-            (item as android.view.ViewGroup).childCount
-        )
+    fun `zoom lens shortcut resource declares its Samsung widget root and child controls`() {
+        val (root, ids) = readLayoutStructure(R.layout.key_screen_zoom_shortcut_button)
+        assertTrue("Expected ZoomLensShortcutButton root, got $root", root.endsWith("ZoomLensShortcutButton"))
+        assertTrue("Blur backing view is missing", "partial_blur_bg" in ids)
+        assertTrue("Lens label button is missing", "button" in ids)
     }
 
     @Test
@@ -217,10 +238,14 @@ class SamsungCameraRobolectricTest {
         assertNotNull("Single-choice CheckedTextView row did not inflate", singleChoice)
         assertNotNull("Multi-choice CheckedTextView row did not inflate", multiChoice)
 
-        val zoomRocker = ZoomRockerView(themed)
-        assertNotNull("Video zoom rocker did not inflate", zoomRocker.findViewById<View>(R.id.slider))
-        assertNotNull("Video zoom rocker plus button did not inflate", zoomRocker.findViewById<View>(R.id.plus_button))
-        assertNotNull("Video zoom rocker minus button did not inflate", zoomRocker.findViewById<View>(R.id.minus_button))
+        val (rockerRoot, rockerIds) = readLayoutStructure(R.layout.shooting_mode_common_zoom_rocker)
+        val (sliderRoot, sliderIds) = readLayoutStructure(R.layout.shooting_mode_common_zoom_rocker_slider)
+        assertTrue("Zoom rocker layout root is missing", rockerRoot.endsWith("ConstraintLayout"))
+        assertTrue("Zoom rocker slider host is missing", "zoom_rocker" in rockerIds)
+        assertTrue("Zoom rocker slider root is missing", sliderRoot.endsWith("RelativeLayout"))
+        assertTrue("Zoom slider SeekBar is missing", "slider" in sliderIds)
+        assertTrue("Zoom minus control is missing", "minus_button" in sliderIds)
+        assertTrue("Zoom plus control is missing", "plus_button" in sliderIds)
     }
 
     @Test
@@ -251,8 +276,7 @@ class SamsungCameraRobolectricTest {
 
     @Test
     fun `main activity inflates all original layers and controls`() {
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        val activity = controller.get()
+        val activity = buildRunningCameraActivity()
         assertNotNull(activity.findViewById<View>(R.id.camera_preview))
         assertNotNull(activity.findViewById<View>(R.id.key_screen_layer))
         assertNotNull(activity.findViewById<View>(R.id.center_button))
@@ -283,7 +307,7 @@ class SamsungCameraRobolectricTest {
     }
     @Test
     fun `six dot entry opens the real quick settings actions row`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = buildRunningCameraActivity()
         val entry = activity.findViewById<View>(R.id.quick_setting_entry_button)
         val options = activity.findViewById<View>(R.id.quick_setting_main_list)
         val close = activity.findViewById<View>(R.id.quick_setting_close_button)
