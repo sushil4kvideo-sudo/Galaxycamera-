@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.util.Size
 import com.sec.android.app.camera.shootingmode.common.zoomrocker.ZoomRockerView
 import android.content.pm.ActivityInfo
 import androidx.test.core.app.ApplicationProvider
@@ -21,6 +22,8 @@ import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensTextButton
 import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomTickSlider
 import com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensShortcutListView
 import com.sec.android.app.camera.engine.CameraDiscoveryManager
+import com.sec.android.app.camera.engine.CameraStreamSizeSelector
+import com.sec.android.app.camera.data.VideoResolution
 import com.sec.android.app.camera.setting.CameraSettingActivity
 import com.sec.android.app.camera.setting.aboutpage.AboutCameraActivity
 import com.sec.android.app.camera.setting.aboutpage.PermissionsActivity
@@ -55,6 +58,35 @@ class SamsungCameraRobolectricTest {
         prefs.resetAll()
         assertEquals(ShootingMode.PHOTO, prefs.lastShootingMode)
         assertEquals(AspectRatio.RATIO_3_4, prefs.aspectRatio)
+    }
+
+    @Test
+    fun `preview size is selected from SurfaceHolder-compatible sizes using the requested ratio`() {
+        val selected = CameraStreamSizeSelector.choosePreviewSize(
+            listOf(Size(1920, 1080), Size(1440, 1080), Size(1280, 720)),
+            4f / 3f
+        )
+        assertEquals(Size(1440, 1080), selected)
+    }
+
+    @Test
+    fun `video stream selection prefers an advertised matching aspect ratio`() {
+        val selected = CameraStreamSizeSelector.chooseVideoSize(
+            listOf(Size(3840, 2160), Size(1920, 1440), Size(1920, 1080)),
+            Size(VideoResolution.FHD_1080P.width, VideoResolution.FHD_1080P.height),
+            4f / 3f
+        )
+        assertEquals(Size(1920, 1440), selected)
+    }
+
+    @Test
+    fun `video stream selection returns no unsupported made up size`() {
+        val selected = CameraStreamSizeSelector.chooseVideoSize(
+            emptyList(),
+            Size(VideoResolution.UHD_4K.width, VideoResolution.UHD_4K.height),
+            16f / 9f
+        )
+        assertEquals(null, selected)
     }
 
     @Test
@@ -250,6 +282,20 @@ class SamsungCameraRobolectricTest {
         entry.performClick()
         assertEquals("Quick settings actions must become visible", View.VISIBLE, options.visibility)
         assertEquals("Close control must become visible with the actions", View.VISIBLE, close.visibility)
+    }
+
+    @Test
+    fun `opening a second floating menu replaces the previous menu instead of stacking it`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val menuLayer = MenuLayerView(context)
+        val controller = MoreAndMenuController(context, menuLayer, CameraPreferences(context))
+
+        controller.showMoreModes()
+        assertEquals(1, menuLayer.childCount)
+
+        controller.showFilterMenu()
+        assertEquals("Only one floating panel may remain active", 1, menuLayer.childCount)
+        assertEquals(View.VISIBLE, menuLayer.visibility)
     }
 
     @Test

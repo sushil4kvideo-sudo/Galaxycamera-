@@ -138,6 +138,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     private var cameraOpenTimeoutRunnable: Runnable? = null
     private var pendingVideoStartAfterAudioPermission: Boolean = false
     private var isRecording: Boolean = false
+    private var isRecordingStarting: Boolean = false
     private var isRecordingPaused: Boolean = false
     private var latestMediaUri: Uri? = null
     private var activeTimer: CountDownTimer? = null
@@ -408,12 +409,15 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                     modeController.onZoomChanged(zoomRatio)
                 }
                 override fun onOpenSettingsPressed() {
+                    keyScreenController.collapseQuickPanel()
                     startActivity(Intent(this@MainActivity, CameraSettingActivity::class.java))
                 }
                 override fun onOpenVideoResolutionMenu() {
+                    keyScreenController.collapseQuickPanel()
                     menuController.showVideoResolutionMenu(engine.activeProfile)
                 }
                 override fun onOpenFilterMenu() {
+                    keyScreenController.collapseQuickPanel()
                     menuController.showFilterMenu()
                 }
                 override fun onQuickSettingChanged() {
@@ -666,6 +670,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     private fun selectShootingMode(mode: ShootingMode) {
         if (mode == ShootingMode.MORE) {
+            keyScreenController.collapseQuickPanel()
             menuController.showMoreModes()
             return
         }
@@ -674,6 +679,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             return
         }
 
+        keyScreenController.collapseQuickPanel()
         CrashReportStore.recordEvent(this, "Mode switch requested: ${currentMode.id} -> ${mode.id}")
         try {
             if (isRecording) stopRecording()
@@ -696,10 +702,10 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     private fun switchToLens(lens: DiscoveredLens) {
         if (lens.cameraId != currentCameraId) {
             currentCameraId = lens.cameraId
-            currentZoom = lens.zoomRatio
+            currentZoom = lens.cameraZoomRatio
             openActiveCameraIfReady()
         } else {
-            currentZoom = lens.zoomRatio
+            currentZoom = lens.cameraZoomRatio
             engine.setZoom(currentZoom)
             modeController.onZoomChanged(currentZoom)
         }
@@ -823,21 +829,29 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     private fun startRecordingInternal() {
-        if (isRecording) return
+        if (isRecording || isRecordingStarting) return
+        if (!cameraPreviewReady || engine.activeProfile == null) {
+            showToast("Camera is not ready to record")
+            return
+        }
         val hasAudio = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
-        soundPlayer.playRecordStart(prefs.shutterSoundEnabled)
-        isRecording = true
-        isRecordingPaused = false
-        keyScreenController.setRecordingUi(true, false)
-        modeController.startRecordingTimer()
-        engine.startVideoRecording(
-            resolution = prefs.videoResolution,
-            fps = prefs.videoFps,
-            hasAudioPermission = hasAudio,
-            speedMultiplier = if (currentMode == ShootingMode.HYPERLAPSE) prefs.hyperlapseSpeed else 1,
-            slowMotion = currentMode == ShootingMode.SLOW_MOTION
-        )
+        isRecordingStarting = true
+        try {
+            engine.startVideoRecording(
+                resolution = prefs.videoResolution,
+                fps = prefs.videoFps,
+                hasAudioPermission = hasAudio,
+                targetRatio = aspectRatioFloat(prefs.aspectRatio),
+                speedMultiplier = if (currentMode == ShootingMode.HYPERLAPSE) prefs.hyperlapseSpeed else 1,
+                slowMotion = currentMode == ShootingMode.SLOW_MOTION
+            )
+        } catch (error: Throwable) {
+            if (error is ThreadDeath || error is VirtualMachineError) throw error
+            isRecordingStarting = false
+            showToast(error.message ?: "Unable to start video recording")
+            android.util.Log.e("GalaxyCameraRecording", "Recording request failed", error)
+        }
     }
 
     private fun togglePauseRecording() {
@@ -854,10 +868,12 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     }
 
     private fun stopRecording() {
-        if (!isRecording) return
+        if (!isRecording && !isRecordingStarting) return
+        val wasRecording = isRecording
         isRecording = false
+        isRecordingStarting = false
         isRecordingPaused = false
-        soundPlayer.playRecordStop(prefs.shutterSoundEnabled)
+        if (wasRecording) soundPlayer.playRecordStop(prefs.shutterSoundEnabled)
         engine.stopVideoRecording()
         keyScreenController.setRecordingUi(false, false)
         modeController.stopRecordingTimer()
@@ -1010,6 +1026,14 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
     override fun onCameraError(message: String) {
         postUiSafely("Camera error display") {
             val failedDuringStartup = cameraOpenInFlight || !cameraPreviewReady
+            val recordingFailed = isRecordingStarting || isRecording
+            if (recordingFailed) {
+                isRecordingStarting = false
+                isRecording = false
+                isRecordingPaused = false
+                if (::keyScreenController.isInitialized) keyScreenController.setRecordingUi(false, false)
+                if (::modeController.isInitialized) modeController.stopRecordingTimer()
+            }
             cameraOpenInFlight = false
             cameraPreviewReady = false
             cancelCameraOpenWatchdog()
@@ -1073,10 +1097,24 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         }
     }
 
-    override fun onRecordingStarted() = Unit
+    override fun onRecordingStarted() {
+        postUiSafely("Recording started update") {
+            isRecordingStarting = false
+            isRecording = true
+            isRecordingPaused = false
+            soundPlayer.playRecordStart(prefs.shutterSoundEnabled)
+            keyScreenController.setRecordingUi(true, false)
+            modeController.startRecordingTimer()
+        }
+    }
 
     override fun onRecordingStopped(savedUri: Uri?) {
         postUiSafely("Recording completion update") {
+            isRecordingStarting = false
+            isRecording = false
+            isRecordingPaused = false
+            if (::keyScreenController.isInitialized) keyScreenController.setRecordingUi(false, false)
+            if (::modeController.isInitialized) modeController.stopRecordingTimer()
             if (savedUri != null) {
                 latestMediaUri = savedUri
                 loadLatestGalleryThumb()
@@ -1140,7 +1178,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
         super.onPause()
         sensorManager?.unregisterListener(this)
         activeTimer?.cancel()
-        if (isRecording && ::engine.isInitialized && ::keyScreenController.isInitialized) {
+        if ((isRecording || isRecordingStarting) && ::engine.isInitialized && ::keyScreenController.isInitialized) {
             stopRecording()
         }
         cameraOpenInFlight = false

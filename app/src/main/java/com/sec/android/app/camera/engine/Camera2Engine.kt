@@ -80,6 +80,8 @@ class Camera2Engine(
     private var mediaRecorder: MediaRecorder? = null
     private var recordingPfd: ParcelFileDescriptor? = null
     private var activeVideoUri: Uri? = null
+    private var activePreviewSize: Size? = null
+    private var activeAspectRatio: Float = 16f / 9f
 
     var activeCameraId: String = "0"
         private set
@@ -161,6 +163,8 @@ class Camera2Engine(
                 currentFlash = prefs.flashMode
 
                 val previewSize = discovery.choosePreviewSize(profile, targetRatio)
+                activePreviewSize = previewSize
+                activeAspectRatio = targetRatio
                 val captureSize = discovery.chooseCaptureSize(
                     profile,
                     targetRatio,
@@ -723,7 +727,8 @@ class Camera2Engine(
         fps: VideoFps,
         hasAudioPermission: Boolean,
         speedMultiplier: Int = 1,
-        slowMotion: Boolean = false
+        slowMotion: Boolean = false,
+        targetRatio: Float = 16f / 9f
     ) {
         val device = cameraDevice ?: return
         val pSurface = previewSurface ?: return
@@ -732,7 +737,14 @@ class Camera2Engine(
         backgroundHandler?.post {
             try {
                 closeRecordingResources()
-                val chosenSize = chooseVideoSize(profile, resolution)
+                val chosenSize = CameraStreamSizeSelector.chooseVideoSize(
+                    profile.videoSizes,
+                    Size(resolution.width, resolution.height),
+                    targetRatio
+                ) ?: run {
+                    listener?.onCameraError("This camera exposes no supported MediaRecorder video output size")
+                    return@post
+                }
                 val outUri = saver.createVideoOutputUri(if (slowMotion) "SLOWMO" else "VID") ?: run {
                     listener?.onCameraError("Unable to create MediaStore video entry")
                     return@post
@@ -772,7 +784,9 @@ class Camera2Engine(
                     addTarget(pSurface)
                     addTarget(recSurface)
                     applyCommonParameters(this, profile)
-                    set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, findBestFpsRange(profile, fps.fps))
+                    findBestFpsRange(profile, fps.fps)?.let {
+                        set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it)
+                    }
                 }
                 previewBuilder = recBuilder
 
@@ -836,7 +850,11 @@ class Camera2Engine(
             val profile = activeProfile
             val surface = previewSurface
             if (profile != null && surface != null && cameraDevice != null) {
-                createPreviewSession(profile, Size(1440, 1080), requestId = openGeneration.get())
+                createPreviewSession(
+                    profile,
+                    activePreviewSize ?: discovery.choosePreviewSize(profile, activeAspectRatio),
+                    requestId = openGeneration.get()
+                )
             }
         }
     }
@@ -850,16 +868,6 @@ class Camera2Engine(
         activeVideoUri = null
     }
 
-    private fun chooseVideoSize(profile: CameraHardwareProfile, target: VideoResolution): Size {
-        val exact = profile.videoSizes.firstOrNull {
-            it.width == target.width && it.height == target.height
-        }
-        if (exact != null) return exact
-        return profile.videoSizes.minByOrNull {
-            abs(it.width - target.width) + abs(it.height - target.height)
-        } ?: Size(1920, 1080)
-    }
-
     private fun computeBitrate(size: Size, fps: VideoFps): Int {
         val base = when {
             size.width >= 3840 -> 45_000_000
@@ -869,11 +877,10 @@ class Camera2Engine(
         return if (fps.fps >= 60) (base * 1.4f).toInt() else base
     }
 
-    private fun findBestFpsRange(profile: CameraHardwareProfile, desiredFps: Int): Range<Int> {
+    private fun findBestFpsRange(profile: CameraHardwareProfile, desiredFps: Int): Range<Int>? {
         return profile.supportedFpsRanges.firstOrNull {
             it.upper == desiredFps && it.lower <= desiredFps
         } ?: profile.supportedFpsRanges.minByOrNull { abs(it.upper - desiredFps) }
-            ?: Range(30, 30)
     }
 
     private fun computeJpegOrientation(profile: CameraHardwareProfile): Int {

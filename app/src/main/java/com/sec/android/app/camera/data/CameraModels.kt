@@ -114,6 +114,8 @@ data class DiscoveredLens(
     val zoomRatio: Float,
     val focalLengthMm: Float,
     val label: String,
+    // Separate public camera IDs run at their own native 1x even when the label is an equivalent 0.6x/3x.
+    val cameraZoomRatio: Float = zoomRatio,
 )
 
 data class CameraHardwareProfile(
@@ -136,6 +138,7 @@ data class CameraHardwareProfile(
     val supportsFaceDetect: Boolean,
     val maxFaceCount: Int,
     val jpegSizes: List<Size>,
+    val previewSizes: List<Size>,
     val videoSizes: List<Size>,
     val supportedFpsRanges: List<Range<Int>>,
     val highSpeedSizes: Map<Size, List<Range<Int>>>,

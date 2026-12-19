@@ -119,6 +119,7 @@ class KeyScreenController(
     private var displayedModes: List<ShootingMode> = emptyList()
     private var currentMode: ShootingMode = ShootingMode.PHOTO
     private var currentLenses: List<DiscoveredLens> = emptyList()
+    private var activeCameraId: String? = null
     private var currentZoomRatio: Float = 1.0f
     private var maxZoomLimit: Float = 10.0f
     private var minZoomLimit: Float = 0.6f
@@ -275,6 +276,10 @@ class KeyScreenController(
         refreshQuickSettings()
     }
 
+    fun collapseQuickPanel() {
+        setQuickPanelExpanded(false)
+    }
+
     fun setQuickPanelExpanded(expanded: Boolean) {
         if (quickExpanded == expanded) return
         quickExpanded = expanded
@@ -425,7 +430,10 @@ class KeyScreenController(
 
     private fun handleQuickAction(type: QuickActionType) {
         when (type) {
-            QuickActionType.SETTINGS -> callback?.onOpenSettingsPressed()
+            QuickActionType.SETTINGS -> {
+                collapseQuickPanel()
+                callback?.onOpenSettingsPressed()
+            }
             QuickActionType.FLASH -> {
                 val next = FlashMode.entries[(prefs.flashMode.ordinal + 1) % FlashMode.entries.size]
                 prefs.flashMode = next
@@ -444,13 +452,19 @@ class KeyScreenController(
                 refreshQuickSettings()
                 callback?.onQuickSettingChanged()
             }
-            QuickActionType.VIDEO_QUALITY -> callback?.onOpenVideoResolutionMenu()
+            QuickActionType.VIDEO_QUALITY -> {
+                collapseQuickPanel()
+                callback?.onOpenVideoResolutionMenu()
+            }
             QuickActionType.MOTION_PHOTO -> {
                 prefs.motionPhotoEnabled = !prefs.motionPhotoEnabled
                 refreshQuickSettings()
                 callback?.onQuickSettingChanged()
             }
-            QuickActionType.FILTERS -> callback?.onOpenFilterMenu()
+            QuickActionType.FILTERS -> {
+                collapseQuickPanel()
+                callback?.onOpenFilterMenu()
+            }
             QuickActionType.SUPER_STEADY -> {
                 prefs.superSteadyEnabled = !prefs.superSteadyEnabled
                 refreshQuickSettings()
@@ -572,51 +586,21 @@ class KeyScreenController(
     }
 
     fun bindHardwareProfile(profile: CameraHardwareProfile) {
+        activeCameraId = profile.cameraId
         minZoomLimit = profile.zoomRange.lower
         maxZoomLimit = profile.zoomRange.upper.coerceAtLeast(1.0f)
         currentLenses = profile.discoveredRearLenses
         zoomTickSlider?.setRange(minZoomLimit, maxZoomLimit)
 
-        val fallbackLenses = buildList {
-            val candidates = listOf(0.6f, 1.0f, 2.0f, 3.0f, 5.0f, 10.0f)
-                .filter { it >= minZoomLimit - 0.02f && it <= maxZoomLimit + 0.02f }
-                .toMutableList()
-            if (minZoomLimit > 1.02f && candidates.none { abs(it - minZoomLimit) < 0.02f }) {
-                candidates.add(0, minZoomLimit)
-            }
-            if (candidates.isEmpty()) candidates.add(minZoomLimit)
-            candidates.forEach { ratio ->
-                val role = when {
-                    ratio < 0.8f -> LensRole.ULTRA_WIDE
-                    ratio < 1.5f -> LensRole.WIDE
-                    ratio < 2.5f -> LensRole.TELE_2X
-                    ratio < 4.0f -> LensRole.TELE_3X
-                    ratio < 7.0f -> LensRole.TELE_5X
-                    else -> LensRole.TELE_10X
-                }
-                val label = if (ratio < 1.0f) String.format("%.1f", ratio)
-                    else if (abs(ratio - ratio.toInt()) < 0.02f) ratio.toInt().toString()
-                    else String.format("%.1f", ratio)
-                add(
-                    DiscoveredLens(
-                        cameraId = profile.cameraId,
-                        physicalId = null,
-                        role = role,
-                        zoomRatio = ratio,
-                        focalLengthMm = 0f,
-                        label = label
-                    )
-                )
-            }
-        }
-        val rowLenses = currentLenses.ifEmpty { fallbackLenses }
-        zoomLensList?.adapter = ZoomLensAdapter(rowLenses, currentZoomRatio) { lens ->
+        // Only real camera IDs / HAL-advertised sub-1x modes appear as lens pills.
+        // Digital zoom ratios remain in the zoom slider and are not mislabeled as optical lenses.
+        zoomLensList?.adapter = ZoomLensAdapter(currentLenses, currentZoomRatio, profile.cameraId) { lens ->
             setZoomDisplay(lens.zoomRatio)
             callback?.onLensSelected(lens)
         }
 
         val shortcuts = buildList {
-            if (minZoomLimit <= 0.8f) add(0.6f)
+            if (minZoomLimit < 1.0f) add(minZoomLimit)
             add(1.0f)
             if (maxZoomLimit >= 2.0f) add(2.0f)
             if (maxZoomLimit >= 3.0f) add(3.0f)
@@ -625,7 +609,7 @@ class KeyScreenController(
             if (maxZoomLimit >= 20.0f) add(20.0f)
             if (maxZoomLimit >= 30.0f) add(30.0f)
             if (maxZoomLimit >= 100.0f) add(100.0f)
-        }
+        }.distinct()
         zoomShortcutList?.adapter = ZoomShortcutAdapter(shortcuts) { z ->
             setZoomDisplay(z)
             callback?.onZoomChanged(z)
@@ -641,7 +625,7 @@ class KeyScreenController(
             "${zoomRatio.toInt().coerceAtLeast(1)}x"
         }
         zoomTextView?.setZoomText(text)
-        (zoomLensList?.adapter as? ZoomLensAdapter)?.updateSelectedZoom(zoomRatio)
+        (zoomLensList?.adapter as? ZoomLensAdapter)?.updateSelectedZoom(zoomRatio, activeCameraId)
     }
 
     fun updateThumbnail(bitmap: Bitmap?) {
@@ -746,11 +730,13 @@ class KeyScreenController(
     private inner class ZoomLensAdapter(
         private val lenses: List<DiscoveredLens>,
         private var activeZoom: Float,
+        private var activeCameraId: String,
         private val onClick: (DiscoveredLens) -> Unit
     ) : RecyclerView.Adapter<ZoomLensAdapter.VH>() {
 
-        fun updateSelectedZoom(z: Float) {
+        fun updateSelectedZoom(z: Float, cameraId: String?) {
             activeZoom = z
+            if (cameraId != null) activeCameraId = cameraId
             notifyDataSetChanged()
         }
 
@@ -767,7 +753,10 @@ class KeyScreenController(
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val lens = lenses[position]
-            val closest = lenses.minByOrNull { abs(it.zoomRatio - activeZoom) } == lens
+            val closestForCamera = lenses
+                .filter { it.cameraId == activeCameraId }
+                .minByOrNull { abs(it.zoomRatio - activeZoom) }
+            val closest = lens.cameraId == activeCameraId && closestForCamera == lens
             holder.button.bind(lens.label, closest)
             holder.itemView.contentDescription = "${lens.label}x zoom"
             holder.itemView.setOnClickListener { onClick(lens) }
