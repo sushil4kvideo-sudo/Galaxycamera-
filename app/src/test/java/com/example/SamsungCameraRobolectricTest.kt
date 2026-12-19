@@ -328,6 +328,21 @@ class SamsungCameraRobolectricTest {
     }
 
     @Test
+    fun `photo resolution menu exposes one supported default and hides video frame rate controls`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val menuLayer = MenuLayerView(context)
+        val controller = MoreAndMenuController(context, menuLayer, CameraPreferences(context))
+
+        controller.showPhotoResolutionMenu(null)
+
+        assertEquals(1, menuLayer.childCount)
+        assertEquals(View.VISIBLE, menuLayer.visibility)
+        assertEquals(1, menuLayer.findViewById<RecyclerView>(R.id.size_list)?.adapter?.itemCount)
+        assertEquals(View.GONE, menuLayer.findViewById<View>(R.id.video_speed)?.visibility)
+        assertEquals(View.GONE, menuLayer.findViewById<View>(R.id.video_speed_item)?.visibility)
+    }
+
+    @Test
     fun `More menu exposes its supported shooting modes`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val menuLayer = MenuLayerView(context)

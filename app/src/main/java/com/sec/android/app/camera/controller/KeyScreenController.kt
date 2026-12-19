@@ -22,6 +22,7 @@ import com.sec.android.app.camera.data.CameraPreferences
 import com.sec.android.app.camera.data.DiscoveredLens
 import com.sec.android.app.camera.data.FlashMode
 import com.sec.android.app.camera.data.LensRole
+import com.sec.android.app.camera.data.PhotoResolution
 import com.sec.android.app.camera.data.ShootingMode
 import com.sec.android.app.camera.data.TimerMode
 import com.sec.android.app.camera.data.VideoFps
@@ -52,6 +53,7 @@ enum class QuickActionType {
     TIMER,
     ASPECT_RATIO,
     VIDEO_QUALITY,
+    PHOTO_RESOLUTION,
     MOTION_PHOTO,
     FILTERS,
     SUPER_STEADY,
@@ -83,6 +85,7 @@ class KeyScreenController(
         fun onZoomChanged(zoomRatio: Float)
         fun onOpenSettingsPressed()
         fun onOpenVideoResolutionMenu()
+        fun onOpenPhotoResolutionMenu()
         fun onOpenFilterMenu()
         fun onQuickSettingChanged()
     }
@@ -393,6 +396,12 @@ class KeyScreenController(
         } else {
             R.drawable.camera_quick_ic_motion_photo_off_off
         }
+        val photoResIcon = when (prefs.photoResolution) {
+            PhotoResolution.STANDARD -> R.drawable.camera_quick_ic_resolution_12
+            PhotoResolution.HIGH_24M -> R.drawable.camera_quick_ic_resolution_24
+            PhotoResolution.HIGH_50M -> R.drawable.camera_quick_ic_resolution_50
+            PhotoResolution.HIGH_200M -> R.drawable.camera_quick_ic_resolution_200
+        }
         val videoResIcon = when (prefs.videoResolution) {
             VideoResolution.HD_720P -> R.drawable.camera_quick_ic_motion_hd30
             VideoResolution.FHD_1080P -> if (prefs.videoFps == VideoFps.FPS_60) R.drawable.camera_quick_ic_motion_fhd60_on else R.drawable.camera_quick_ic_motion_fhd30
@@ -419,6 +428,7 @@ class KeyScreenController(
                 )
             )
         } else {
+            list.add(QuickSettingItem(QuickActionType.PHOTO_RESOLUTION, photoResIcon, prefs.photoResolution.label, true))
             list.add(QuickSettingItem(QuickActionType.MOTION_PHOTO, motionIcon, "Motion", prefs.motionPhotoEnabled))
         }
         list.add(QuickSettingItem(QuickActionType.FILTERS, R.drawable.camera_quick_ic_effect, "Filters", prefs.activeFilter.ordinal != 0))
@@ -455,6 +465,10 @@ class KeyScreenController(
             QuickActionType.VIDEO_QUALITY -> {
                 collapseQuickPanel()
                 callback?.onOpenVideoResolutionMenu()
+            }
+            QuickActionType.PHOTO_RESOLUTION -> {
+                collapseQuickPanel()
+                callback?.onOpenPhotoResolutionMenu()
             }
             QuickActionType.MOTION_PHOTO -> {
                 prefs.motionPhotoEnabled = !prefs.motionPhotoEnabled

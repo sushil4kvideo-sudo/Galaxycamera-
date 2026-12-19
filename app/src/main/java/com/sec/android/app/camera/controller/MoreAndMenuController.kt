@@ -18,6 +18,7 @@ import com.example.R
 import com.sec.android.app.camera.data.CameraHardwareProfile
 import com.sec.android.app.camera.data.CameraPreferences
 import com.sec.android.app.camera.data.FilterPreset
+import com.sec.android.app.camera.data.PhotoResolution
 import com.sec.android.app.camera.data.ShootingMode
 import com.sec.android.app.camera.data.VideoFps
 import com.sec.android.app.camera.data.VideoResolution
@@ -36,6 +37,7 @@ class MoreAndMenuController(
         fun onModeChosenFromMore(mode: ShootingMode)
         fun onPinnedModesUpdated()
         fun onVideoQualityUpdated(resolution: VideoResolution, fps: VideoFps)
+        fun onPhotoResolutionUpdated(resolution: PhotoResolution)
         fun onFilterSelected(filter: FilterPreset)
         fun onMenuClosed()
     }
@@ -251,6 +253,58 @@ class MoreAndMenuController(
             prefs.videoFps = supportedFps[idx]
             callback?.onVideoQualityUpdated(prefs.videoResolution, prefs.videoFps)
             showVideoResolutionMenu(profile)
+        }
+        updateSummary()
+    }
+
+    fun showPhotoResolutionMenu(profile: CameraHardwareProfile?) {
+        clearMenuContainer()
+        val view = LayoutInflater.from(context)
+            .inflate(R.layout.menu_video_resolution_chooser_menu, menuLayer, false)
+        menuLayer.addView(view)
+        activeMenuView = view
+        menuLayer.visibility = View.VISIBLE
+        isMenuShowing = true
+        animateMenuIn(view)
+
+        view.findViewById<ImageButton>(R.id.menu_close_button)?.setOnClickListener { closeMenu() }
+        view.findViewById<TextView>(R.id.menu_title)?.apply {
+            text = "Photo resolution"
+            contentDescription = text
+        }
+        view.findViewById<TextView>(R.id.video_size)?.text = "Photo size"
+        view.findViewById<View>(R.id.video_speed)?.visibility = View.GONE
+        view.findViewById<View>(R.id.video_speed_item)?.visibility = View.GONE
+
+        val sizeList = view.findViewById<RecyclerView>(R.id.size_list)
+        val desc = view.findViewById<TextView>(R.id.video_description)
+        sizeList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+
+        val maxMegapixels = profile?.maxMegapixels ?: PhotoResolution.STANDARD.targetMegapixels
+        val supported = PhotoResolution.entries.filter {
+            it == PhotoResolution.STANDARD || it.targetMegapixels <= maxMegapixels
+        }
+        val selected = supported.firstOrNull { it == prefs.photoResolution } ?: PhotoResolution.STANDARD
+        if (selected != prefs.photoResolution) prefs.photoResolution = selected
+
+        fun label(resolution: PhotoResolution): String {
+            return if (resolution == PhotoResolution.STANDARD && maxMegapixels < resolution.targetMegapixels) {
+                "Max ${maxMegapixels}M"
+            } else {
+                resolution.label
+            }
+        }
+
+        fun updateSummary() {
+            desc?.text = "Photo output: ${label(prefs.photoResolution)}"
+        }
+
+        sizeList?.adapter = SimplePillAdapter(
+            supported.map { label(it) to (it == prefs.photoResolution) }
+        ) { idx ->
+            prefs.photoResolution = supported[idx]
+            callback?.onPhotoResolutionUpdated(prefs.photoResolution)
+            showPhotoResolutionMenu(profile)
         }
         updateSummary()
     }

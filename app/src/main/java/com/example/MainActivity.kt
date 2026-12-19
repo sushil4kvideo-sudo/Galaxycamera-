@@ -56,6 +56,7 @@ import com.sec.android.app.camera.data.CameraHardwareProfile
 import com.sec.android.app.camera.data.CameraPreferences
 import com.sec.android.app.camera.data.DiscoveredLens
 import com.sec.android.app.camera.data.FilterPreset
+import com.sec.android.app.camera.data.PhotoResolution
 import com.sec.android.app.camera.data.ProManualSettings
 import com.sec.android.app.camera.data.ShootingMode
 import com.sec.android.app.camera.data.TimerMode
@@ -417,6 +418,10 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                     keyScreenController.collapseQuickPanel()
                     menuController.showVideoResolutionMenu(engine.activeProfile)
                 }
+                override fun onOpenPhotoResolutionMenu() {
+                    keyScreenController.collapseQuickPanel()
+                    menuController.showPhotoResolutionMenu(engine.activeProfile)
+                }
                 override fun onOpenFilterMenu() {
                     keyScreenController.collapseQuickPanel()
                     menuController.showFilterMenu()
@@ -469,6 +474,11 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                 }
                 override fun onVideoQualityUpdated(resolution: VideoResolution, fps: VideoFps) {
                     keyScreenController.refreshQuickSettings()
+                }
+                override fun onPhotoResolutionUpdated(resolution: PhotoResolution) {
+                    keyScreenController.refreshQuickSettings()
+                    // The JPEG ImageReader is sized when Camera2 opens; reopen to apply the new output size.
+                    openActiveCameraIfReady(force = true)
                 }
                 override fun onFilterSelected(filter: FilterPreset) {
                     keyScreenController.refreshQuickSettings()
