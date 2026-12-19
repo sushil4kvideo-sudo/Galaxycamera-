@@ -48,8 +48,7 @@ class SamsungCameraRobolectricTest {
         val intent = Intent(context, MainActivity::class.java).apply {
             putExtra(DiagnosticActivity.EXTRA_RUN_CAMERA, true)
         }
-        return Robolectric.buildActivity(MainActivity::class.java)
-            .withIntent(intent)
+        return Robolectric.buildActivity(MainActivity::class.java, intent)
             .setup()
             .get()
     }
