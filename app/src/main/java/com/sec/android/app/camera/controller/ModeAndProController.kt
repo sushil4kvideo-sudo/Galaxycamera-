@@ -53,6 +53,7 @@ class ModeAndProController(
         fun onNightModeMaxChanged(isMax: Boolean)
         fun onDisplayOffToggled(dimmed: Boolean)
         fun onToast(message: String)
+        fun onPanelOpening(panel: ActivePanelType)
     }
 
     var callback: Callback? = null
@@ -75,10 +76,27 @@ class ModeAndProController(
     private var proSettings = ProManualSettings()
     private var selectedProParam: ProParam? = null
     private var displayDimmed = false
+    private var portraitDialerWrapper: FloatingContainerWidget? = null
+    private var portraitDialerOpen: Boolean = false
+
+    val hasOpenPanels: Boolean get() = selectedProParam != null || portraitDialerOpen
+
+    fun closeAllPanels() {
+        selectedProParam = null
+        hideAllProSliders()
+        portraitDialerOpen = false
+        portraitDialerWrapper?.visibility = View.INVISIBLE
+        if (currentMode == ShootingMode.PRO || currentMode == ShootingMode.PRO_VIDEO) {
+            refreshProCollapsedPanel()
+        }
+    }
 
     fun showMode(mode: ShootingMode, profile: CameraHardwareProfile?) {
         currentMode = mode
         currentProfile = profile
+        selectedProParam = null
+        portraitDialerOpen = false
+        portraitDialerWrapper = null
         shootingModeLayer.removeAllViews()
         recordingIndicator = null
         histogramView = null
@@ -155,6 +173,8 @@ class ModeAndProController(
         val effectTitle = root.findViewById<TextView>(R.id.effect_title)
         val effectBtn = root.findViewById<ImageButton>(R.id.effect_button)
         val dialerWrapper = root.findViewById<FloatingContainerWidget>(R.id.effect_dialer_wrapper)
+        portraitDialerWrapper = dialerWrapper
+        portraitDialerOpen = false
 
         effectList?.visibility = View.VISIBLE
         effectList?.adapter = BokehAdapter(BokehEffect.entries) { selected ->
@@ -164,10 +184,10 @@ class ModeAndProController(
             callback?.onBokehChanged(selected, prefs.bokehStrength)
         }
 
-        var dialerOpen = false
         effectBtn?.setOnClickListener {
-            dialerOpen = !dialerOpen
-            dialerWrapper?.visibility = if (dialerOpen) View.VISIBLE else View.INVISIBLE
+            portraitDialerOpen = !portraitDialerOpen
+            if (portraitDialerOpen) callback?.onPanelOpening(ActivePanelType.PORTRAIT_DIALER)
+            dialerWrapper?.visibility = if (portraitDialerOpen) View.VISIBLE else View.INVISIBLE
         }
 
         dialerWrapper?.let { wrapper ->
@@ -317,6 +337,7 @@ class ModeAndProController(
             ProParam.WB -> R.id.wb_slider
             else -> return
         }
+        callback?.onPanelOpening(ActivePanelType.PRO_SLIDER)
         c.findViewById<View>(targetId)?.visibility = View.VISIBLE
     }
 

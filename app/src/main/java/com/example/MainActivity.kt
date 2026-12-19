@@ -47,6 +47,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.sec.android.app.camera.MainLayout
+import com.sec.android.app.camera.controller.ActivePanelType
 import com.sec.android.app.camera.controller.KeyScreenController
 import com.sec.android.app.camera.controller.ModeAndProController
 import com.sec.android.app.camera.controller.MoreAndMenuController
@@ -239,6 +240,23 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
      * Camera2 callbacks can arrive after Activity.onPause/onDestroy. Never let late callbacks
      * touch detached views or uninitialized controllers on the main thread.
      */
+    private fun dismissAllPanelsExcept(keep: ActivePanelType) {
+        if (keep != ActivePanelType.MENU_LAYER && ::menuController.isInitialized) {
+            menuController.dismissMenuImmediately()
+        }
+        if (::keyScreenController.isInitialized) {
+            keyScreenController.closeTransientPanels(keep, animate = false)
+        }
+        val keepModePanel = keep == ActivePanelType.PRO_SLIDER ||
+            keep == ActivePanelType.PRO_AUDIO ||
+            keep == ActivePanelType.PRO_FOCUS ||
+            keep == ActivePanelType.PRO_WB_TINT ||
+            keep == ActivePanelType.PORTRAIT_DIALER
+        if (!keepModePanel && ::modeController.isInitialized) {
+            modeController.closeAllPanels()
+        }
+    }
+
     private fun postUiSafely(operation: String, action: () -> Unit) {
         mainHandler.post {
             if (isFinishing || isDestroyed) return@post
@@ -411,20 +429,27 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                     modeController.onZoomChanged(zoomRatio)
                 }
                 override fun onOpenSettingsPressed() {
-                    keyScreenController.collapseQuickPanel()
+                    dismissAllPanelsExcept(ActivePanelType.NONE)
                     startActivity(Intent(this@MainActivity, CameraSettingActivity::class.java))
                 }
                 override fun onOpenVideoResolutionMenu() {
-                    keyScreenController.collapseQuickPanel()
+                    dismissAllPanelsExcept(ActivePanelType.MENU_LAYER)
                     menuController.showVideoResolutionMenu(engine.activeProfile)
                 }
                 override fun onOpenPhotoResolutionMenu() {
-                    keyScreenController.collapseQuickPanel()
+                    dismissAllPanelsExcept(ActivePanelType.MENU_LAYER)
                     menuController.showPhotoResolutionMenu(engine.activeProfile)
                 }
                 override fun onOpenFilterMenu() {
-                    keyScreenController.collapseQuickPanel()
+                    dismissAllPanelsExcept(ActivePanelType.MENU_LAYER)
                     menuController.showFilterMenu()
+                }
+                override fun onPhotoResolutionChanged(resolution: PhotoResolution) {
+                    keyScreenController.refreshQuickSettings()
+                    openActiveCameraIfReady(force = true)
+                }
+                override fun onPanelOpening(panel: ActivePanelType) {
+                    dismissAllPanelsExcept(panel)
                 }
                 override fun onQuickSettingChanged() {
                     engine.setFlashMode(prefs.flashMode)
@@ -463,6 +488,9 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                     }
                 }
                 override fun onToast(message: String) = showToast(message)
+                override fun onPanelOpening(panel: ActivePanelType) {
+                    dismissAllPanelsExcept(panel)
+                }
             }
         }
 
@@ -483,6 +511,9 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
                 override fun onFilterSelected(filter: FilterPreset) {
                     keyScreenController.refreshQuickSettings()
                     showToast("Filter: ${filter.label}")
+                }
+                override fun onPanelOpening(panel: ActivePanelType) {
+                    dismissAllPanelsExcept(panel)
                 }
                 override fun onMenuClosed() = Unit
             }
@@ -581,6 +612,8 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             override fun handleOnBackPressed() {
                 when {
                     menuController.isMenuShowing -> menuController.closeMenu()
+                    keyScreenController.hasTransientPanels || modeController.hasOpenPanels ->
+                        dismissAllPanelsExcept(ActivePanelType.NONE)
                     isRecording -> stopRecording()
                     currentMode !in listOf(ShootingMode.PHOTO, ShootingMode.PORTRAIT, ShootingMode.VIDEO) ->
                         selectShootingMode(ShootingMode.PHOTO)
@@ -687,7 +720,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
 
     private fun selectShootingMode(mode: ShootingMode) {
         if (mode == ShootingMode.MORE) {
-            keyScreenController.collapseQuickPanel()
+            dismissAllPanelsExcept(ActivePanelType.MENU_LAYER)
             menuController.showMoreModes()
             return
         }
@@ -696,7 +729,7 @@ class MainActivity : AppCompatActivity(), CameraEngineListener, SensorEventListe
             return
         }
 
-        keyScreenController.collapseQuickPanel()
+        dismissAllPanelsExcept(ActivePanelType.NONE)
         CrashReportStore.recordEvent(this, "Mode switch requested: ${currentMode.id} -> ${mode.id}")
         try {
             if (isRecording) stopRecording()

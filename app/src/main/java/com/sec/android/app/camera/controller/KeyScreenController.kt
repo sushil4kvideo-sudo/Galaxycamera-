@@ -1,5 +1,6 @@
 package com.sec.android.app.camera.controller
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.LayoutInflater
@@ -7,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Gravity
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -67,6 +69,13 @@ data class QuickSettingItem(
     val active: Boolean = false,
 )
 
+data class QuickSubOption(
+    val label: String,
+    val iconRes: Int = 0,
+    val selected: Boolean = false,
+    val onSelect: () -> Unit,
+)
+
 class KeyScreenController(
     private val context: Context,
     private val keyScreen: KeyScreenLayerView,
@@ -88,6 +97,8 @@ class KeyScreenController(
         fun onOpenPhotoResolutionMenu()
         fun onOpenFilterMenu()
         fun onQuickSettingChanged()
+        fun onPhotoResolutionChanged(resolution: PhotoResolution)
+        fun onPanelOpening(panel: ActivePanelType)
     }
 
     var callback: Callback? = null
@@ -102,12 +113,19 @@ class KeyScreenController(
     private val zoomView: ZoomView? = keyScreen.inflateZoom()
 
     private var quickExpanded = false
+    private var quickSubListOpen = false
     private var quickEntryBtn: View? = quickSettingView?.findViewById(R.id.quick_setting_entry_button)
+    private var quickEntryImage: ImageView? = quickSettingView?.findViewById(R.id.quick_setting_entry_button_image)
     private var quickCloseBtn: View? = quickSettingView?.findViewById(R.id.quick_setting_close_button)
     private var quickListArea: View? = quickSettingView?.findViewById(R.id.quick_setting_list_area)
+    private var quickListBg: View? = quickSettingView?.findViewById(R.id.quick_setting_list_background)
     private var quickMainList: QuickSettingMainList? = quickSettingView?.findViewById(R.id.quick_setting_main_list)
+    private var quickSubList: RecyclerView? = quickSettingView?.findViewById(R.id.quick_setting_sub_list)
     private var quickIndicatorList: QuickSettingIndicatorList? = quickSettingView?.findViewById(R.id.quick_setting_indicator_list)
     private var quickIndicatorArea: View? = quickSettingView?.findViewById(R.id.quick_setting_indicator_list_area)
+    private var quickIndicatorBg: View? = quickSettingView?.findViewById(R.id.quick_setting_indicator_background)
+    private var quickCollapsedBgWidth: Int = 0
+    private var quickBgWidthAnimator: ValueAnimator? = null
 
     private var zoomTextView: ZoomTextView? = zoomView?.findViewById(R.id.zoom_text_view)
     private var zoomLensList: ZoomLensListView? = zoomView?.findViewById(R.id.zoom_button_list)
@@ -121,12 +139,18 @@ class KeyScreenController(
     private var modeListBasePaddingRight: Int = 0
     private var displayedModes: List<ShootingMode> = emptyList()
     private var currentMode: ShootingMode = ShootingMode.PHOTO
+    private var currentProfile: CameraHardwareProfile? = null
     private var currentLenses: List<DiscoveredLens> = emptyList()
     private var activeCameraId: String? = null
     private var currentZoomRatio: Float = 1.0f
     private var maxZoomLimit: Float = 10.0f
     private var minZoomLimit: Float = 0.6f
     private var isZoomSliderVisible = false
+
+    val isQuickPanelExpanded: Boolean get() = quickExpanded
+    val isSubListShowing: Boolean get() = quickSubListOpen
+    val isZoomSliderShowing: Boolean get() = isZoomSliderVisible
+    val hasTransientPanels: Boolean get() = quickExpanded || quickSubListOpen || isZoomSliderVisible
 
     init {
         setupBottomButtons()
@@ -245,6 +269,7 @@ class KeyScreenController(
     }
 
     fun setSelectedMode(mode: ShootingMode) {
+        closeTransientPanels(animate = false)
         currentMode = mode
         centerButton.setVideoStandby(mode.isVideoMode)
         rightButton.setRecordingMode(false)
@@ -264,96 +289,228 @@ class KeyScreenController(
     private fun setupQuickSettings() {
         quickIndicatorList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
         quickMainList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+        quickSubList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
 
-        // The floating six-dot entry is a child of quick_setting_list_area. Keep the
-        // host visible while swapping the entry and the expanded actions list.
+        // Preserve the original One UI tray backgrounds and layered six-dot composition.
+        quickListBg?.setBackgroundResource(R.drawable.quick_setting_list_background_dark)
+        quickSubList?.setBackgroundResource(R.drawable.quick_setting_sub_list_background_dark)
+        quickIndicatorBg?.alpha = 0f
+        quickCollapsedBgWidth = quickListBg?.layoutParams?.width
+            ?.takeIf { it > 0 }
+            ?: context.resources.getDimensionPixelSize(R.dimen.quick_setting_entry_bg_width)
+
         quickSettingView?.visibility = View.VISIBLE
         quickListArea?.visibility = View.VISIBLE
         quickMainList?.visibility = View.INVISIBLE
+        quickSubList?.visibility = View.INVISIBLE
         quickCloseBtn?.visibility = View.INVISIBLE
         quickEntryBtn?.visibility = View.VISIBLE
         quickIndicatorArea?.visibility = View.VISIBLE
+        quickListBg?.alpha = 0.65f
 
-        quickEntryBtn?.setOnClickListener { setQuickPanelExpanded(true) }
-        quickCloseBtn?.setOnClickListener { setQuickPanelExpanded(false) }
+        quickEntryBtn?.setOnClickListener { setQuickPanelExpanded(true, animate = true) }
+        quickCloseBtn?.setOnClickListener {
+            if (quickSubListOpen) hideQuickSubList()
+            else setQuickPanelExpanded(false, animate = true)
+        }
         refreshQuickSettings()
+    }
+
+    fun closeTransientPanels(
+        keep: ActivePanelType = ActivePanelType.NONE,
+        animate: Boolean = true,
+    ) {
+        val keepQuickTray = keep == ActivePanelType.QUICK_TRAY || keep == ActivePanelType.QUICK_SUB_LIST
+        if (!keepQuickTray) {
+            if (quickSubListOpen) hideQuickSubList(animate)
+            if (quickExpanded) setQuickPanelExpanded(false, animate)
+        } else if (keep == ActivePanelType.QUICK_TRAY && quickSubListOpen) {
+            hideQuickSubList(animate)
+        }
+        if (keep != ActivePanelType.ZOOM_SLIDER && isZoomSliderVisible) {
+            toggleZoomSlider(false)
+        }
     }
 
     fun collapseQuickPanel() {
         setQuickPanelExpanded(false)
     }
 
-    fun setQuickPanelExpanded(expanded: Boolean) {
-        if (quickExpanded == expanded) return
+    fun setQuickPanelExpanded(expanded: Boolean, animate: Boolean = true) {
+        if (expanded && !quickExpanded) callback?.onPanelOpening(ActivePanelType.QUICK_TRAY)
+        if (expanded == quickExpanded && !quickSubListOpen) return
+
         quickExpanded = expanded
-        val offset = 22f * context.resources.displayMetrics.density
-        quickListArea?.visibility = View.VISIBLE
+        if (!expanded || quickSubListOpen) hideQuickSubList(animate)
+
+        val background = quickListBg
+        val mainList = quickMainList
+        val entry = quickEntryBtn
+        val entryImage = quickEntryImage
+        val close = quickCloseBtn
+        val indicatorArea = quickIndicatorArea
+        val density = context.resources.displayMetrics.density
+        val areaWidth = quickListArea?.width?.takeIf { it > 0 }
+            ?: (context.resources.displayMetrics.widthPixels - (32f * density).toInt()).coerceAtLeast(180)
+        val targetWidth = if (expanded) areaWidth else quickCollapsedBgWidth.coerceAtLeast(1)
+        val offset = 36f * density
+
+        quickBgWidthAnimator?.cancel()
+        listOfNotNull(mainList, entry, entryImage, close, indicatorArea, background).forEach {
+            it.animate().cancel()
+        }
+
+        if (!animate) {
+            background?.layoutParams = background?.layoutParams?.apply { width = targetWidth }
+            background?.alpha = if (expanded) 1f else 0.65f
+            mainList?.apply {
+                visibility = if (expanded) View.VISIBLE else View.INVISIBLE
+                alpha = if (expanded) 1f else 0f
+                translationX = 0f
+            }
+            close?.apply {
+                visibility = if (expanded) View.VISIBLE else View.INVISIBLE
+                alpha = if (expanded) 1f else 0f
+                scaleX = 1f
+                scaleY = 1f
+                rotation = 0f
+            }
+            entry?.apply {
+                visibility = if (expanded) View.INVISIBLE else View.VISIBLE
+                alpha = if (expanded) 0f else 1f
+                scaleX = 1f
+                scaleY = 1f
+            }
+            entryImage?.apply {
+                rotation = 0f
+                scaleX = 1f
+                scaleY = 1f
+            }
+            indicatorArea?.apply {
+                visibility = if (expanded) View.INVISIBLE else View.VISIBLE
+                alpha = if (expanded) 0f else 1f
+                translationY = 0f
+            }
+            quickSubList?.visibility = View.INVISIBLE
+            quickSubListOpen = false
+            return
+        }
+
+        background?.let { bg ->
+            val startWidth = bg.layoutParams?.width?.takeIf { it > 0 } ?: quickCollapsedBgWidth
+            quickBgWidthAnimator = ValueAnimator.ofInt(startWidth, targetWidth).apply {
+                duration = if (expanded) 260L else 210L
+                interpolator = DecelerateInterpolator(1.6f)
+                addUpdateListener { animator ->
+                    bg.layoutParams = bg.layoutParams.apply {
+                        width = animator.animatedValue as Int
+                    }
+                }
+                start()
+            }
+            bg.animate().alpha(if (expanded) 1f else 0.65f).setDuration(200L).start()
+        }
 
         if (expanded) {
-            quickEntryBtn?.animate()?.cancel()
-            quickEntryBtn?.visibility = View.GONE
-            quickMainList?.apply {
-                animate().cancel()
+            entryImage?.animate()?.rotation(90f)?.scaleX(0.55f)?.scaleY(0.55f)
+                ?.setDuration(180L)?.setInterpolator(DecelerateInterpolator())?.start()
+            entry?.animate()?.alpha(0f)?.setDuration(150L)?.withEndAction {
+                if (quickExpanded) entry.visibility = View.INVISIBLE
+            }?.start()
+            indicatorArea?.animate()?.alpha(0f)?.translationY(-10f)?.setDuration(160L)?.withEndAction {
+                if (quickExpanded) indicatorArea.visibility = View.INVISIBLE
+            }?.start()
+            mainList?.apply {
                 visibility = View.VISIBLE
                 alpha = 0f
-                translationX = offset
-                animate().alpha(1f).translationX(0f)
-                    .setDuration(210L)
-                    .setInterpolator(DecelerateInterpolator(1.3f))
-                    .start()
+                translationX = 48f
+                animate().alpha(1f).translationX(0f).setStartDelay(60L).setDuration(240L)
+                    .setInterpolator(DecelerateInterpolator(1.4f)).start()
             }
-            quickCloseBtn?.apply {
-                animate().cancel()
+            close?.apply {
                 visibility = View.VISIBLE
                 alpha = 0f
-                scaleX = 0.82f
-                scaleY = 0.82f
-                animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .setDuration(190L)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
-            }
-            quickIndicatorArea?.let { area ->
-                area.animate().cancel()
-                area.animate().alpha(0f).setDuration(120L).withEndAction {
-                    area.visibility = View.INVISIBLE
-                }.start()
+                rotation = -90f
+                scaleX = 0.6f
+                scaleY = 0.6f
+                animate().alpha(1f).rotation(0f).scaleX(1f).scaleY(1f)
+                    .setStartDelay(60L).setDuration(260L)
+                    .setInterpolator(OvershootInterpolator(1.2f)).start()
             }
         } else {
-            quickMainList?.let { list ->
-                list.animate().cancel()
-                list.animate().alpha(0f).translationX(offset).setDuration(140L).withEndAction {
-                    list.visibility = View.INVISIBLE
-                    list.translationX = 0f
-                }.start()
-            }
-            quickCloseBtn?.let { close ->
-                close.animate().cancel()
-                close.animate().alpha(0f).scaleX(0.82f).scaleY(0.82f)
-                    .setDuration(130L).withEndAction {
-                        close.visibility = View.INVISIBLE
-                        close.alpha = 1f
-                        close.scaleX = 1f
-                        close.scaleY = 1f
-                    }.start()
-            }
-            quickEntryBtn?.apply {
-                animate().cancel()
+            mainList?.animate()?.alpha(0f)?.translationX(36f)?.setDuration(150L)?.withEndAction {
+                if (!quickExpanded) mainList.visibility = View.INVISIBLE
+            }?.start()
+            close?.animate()?.alpha(0f)?.rotation(90f)?.scaleX(0.55f)?.scaleY(0.55f)
+                ?.setDuration(150L)?.withEndAction {
+                    if (!quickExpanded) close.visibility = View.INVISIBLE
+                }?.start()
+            entry?.apply {
                 visibility = View.VISIBLE
                 alpha = 0f
-                scaleX = 0.82f
-                scaleY = 0.82f
-                animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .setDuration(190L)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
+                animate().alpha(1f).setStartDelay(60L).setDuration(200L).start()
             }
-            quickIndicatorArea?.apply {
-                animate().cancel()
+            entryImage?.apply {
+                rotation = -90f
+                scaleX = 0.55f
+                scaleY = 0.55f
+                animate().rotation(0f).scaleX(1f).scaleY(1f)
+                    .setStartDelay(60L).setDuration(240L)
+                    .setInterpolator(OvershootInterpolator(1.2f)).start()
+            }
+            indicatorArea?.apply {
                 visibility = View.VISIBLE
-                alpha = 0f
-                animate().alpha(1f).setDuration(180L).start()
+                translationY = -10f
+                animate().alpha(1f).translationY(0f).setStartDelay(80L).setDuration(200L).start()
             }
+        }
+    }
+
+    private fun showQuickSubList(options: List<QuickSubOption>) {
+        val sub = quickSubList ?: return
+        callback?.onPanelOpening(ActivePanelType.QUICK_SUB_LIST)
+        quickSubListOpen = true
+        quickMainList?.animate()?.cancel()
+        quickMainList?.animate()?.alpha(0f)?.translationX(24f)?.setDuration(120L)?.withEndAction {
+            if (quickSubListOpen) quickMainList?.visibility = View.INVISIBLE
+        }?.start()
+        sub.adapter = QuickSubAdapter(options) { option ->
+            option.onSelect()
+            hideQuickSubList()
+            refreshQuickSettings()
+        }
+        sub.visibility = View.VISIBLE
+        sub.alpha = 0f
+        sub.translationX = 32f
+        sub.animate().alpha(1f).translationX(0f).setDuration(200L)
+            .setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    private fun hideQuickSubList(animate: Boolean = true) {
+        quickSubListOpen = false
+        val sub = quickSubList ?: return
+        sub.animate().cancel()
+        if (!animate) {
+            sub.visibility = View.INVISIBLE
+            sub.alpha = 1f
+            sub.translationX = 0f
+            if (quickExpanded) {
+                quickMainList?.visibility = View.VISIBLE
+                quickMainList?.alpha = 1f
+                quickMainList?.translationX = 0f
+            }
+            return
+        }
+        sub.animate().alpha(0f).translationX(24f).setDuration(130L).withEndAction {
+            if (!quickSubListOpen) {
+                sub.visibility = View.INVISIBLE
+                sub.translationX = 0f
+                sub.alpha = 1f
+            }
+        }.start()
+        if (quickExpanded) {
+            quickMainList?.visibility = View.VISIBLE
+            quickMainList?.animate()?.alpha(1f)?.translationX(0f)?.setDuration(180L)?.start()
         }
     }
 
@@ -441,34 +598,81 @@ class KeyScreenController(
     private fun handleQuickAction(type: QuickActionType) {
         when (type) {
             QuickActionType.SETTINGS -> {
-                collapseQuickPanel()
+                closeTransientPanels(animate = false)
                 callback?.onOpenSettingsPressed()
             }
             QuickActionType.FLASH -> {
-                val next = FlashMode.entries[(prefs.flashMode.ordinal + 1) % FlashMode.entries.size]
-                prefs.flashMode = next
-                refreshQuickSettings()
-                callback?.onQuickSettingChanged()
+                showQuickSubList(
+                    FlashMode.entries.map { flash ->
+                        val icon = when (flash) {
+                            FlashMode.OFF -> R.drawable.camera_quick_ic_flash_off
+                            FlashMode.AUTO -> R.drawable.camera_quick_ic_flash_auto_on
+                            FlashMode.ON -> R.drawable.camera_quick_ic_flash_normal_on
+                        }
+                        QuickSubOption(flash.label, icon, prefs.flashMode == flash) {
+                            prefs.flashMode = flash
+                            callback?.onQuickSettingChanged()
+                        }
+                    }
+                )
             }
             QuickActionType.TIMER -> {
-                val next = TimerMode.entries[(prefs.timerMode.ordinal + 1) % TimerMode.entries.size]
-                prefs.timerMode = next
-                refreshQuickSettings()
-                callback?.onQuickSettingChanged()
+                showQuickSubList(
+                    TimerMode.entries.map { timer ->
+                        val icon = when (timer) {
+                            TimerMode.OFF -> R.drawable.camera_quick_ic_timer_off
+                            TimerMode.SEC_2 -> R.drawable.camera_quick_ic_timer_2_on
+                            TimerMode.SEC_5 -> R.drawable.camera_quick_ic_timer_5_on
+                            TimerMode.SEC_10 -> R.drawable.camera_quick_ic_timer_10_on
+                        }
+                        QuickSubOption(timer.label, icon, prefs.timerMode == timer) {
+                            prefs.timerMode = timer
+                            callback?.onQuickSettingChanged()
+                        }
+                    }
+                )
             }
             QuickActionType.ASPECT_RATIO -> {
-                val next = AspectRatio.entries[(prefs.aspectRatio.ordinal + 1) % AspectRatio.entries.size]
-                prefs.aspectRatio = next
-                refreshQuickSettings()
-                callback?.onQuickSettingChanged()
+                showQuickSubList(
+                    AspectRatio.entries.map { ratio ->
+                        val icon = when (ratio) {
+                            AspectRatio.RATIO_3_4 -> R.drawable.camera_quick_ic_ratio_3v4
+                            AspectRatio.RATIO_9_16 -> R.drawable.camera_quick_ic_ratio_16v9
+                            AspectRatio.RATIO_1_1 -> R.drawable.camera_quick_ic_ratio_1v1
+                            AspectRatio.RATIO_FULL -> R.drawable.camera_quick_ic_ratio_full
+                        }
+                        QuickSubOption(ratio.label, icon, prefs.aspectRatio == ratio) {
+                            prefs.aspectRatio = ratio
+                            callback?.onQuickSettingChanged()
+                        }
+                    }
+                )
             }
             QuickActionType.VIDEO_QUALITY -> {
-                collapseQuickPanel()
+                closeTransientPanels(animate = false)
                 callback?.onOpenVideoResolutionMenu()
             }
             QuickActionType.PHOTO_RESOLUTION -> {
-                collapseQuickPanel()
-                callback?.onOpenPhotoResolutionMenu()
+                val maxMp = currentProfile?.maxMegapixels ?: PhotoResolution.STANDARD.targetMegapixels
+                val available = PhotoResolution.entries.filter {
+                    it == PhotoResolution.STANDARD || it.targetMegapixels <= maxMp
+                }
+                showQuickSubList(
+                    available.map { resolution ->
+                        val isDefault = resolution == PhotoResolution.STANDARD
+                        val icon = when (resolution) {
+                            PhotoResolution.STANDARD -> R.drawable.camera_quick_ic_resolution_12
+                            PhotoResolution.HIGH_24M -> R.drawable.camera_quick_ic_resolution_24
+                            PhotoResolution.HIGH_50M -> R.drawable.camera_quick_ic_resolution_50
+                            PhotoResolution.HIGH_200M -> R.drawable.camera_quick_ic_resolution_200
+                        }
+                        val label = if (isDefault && maxMp < resolution.targetMegapixels) "Max ${maxMp}M" else resolution.label
+                        QuickSubOption(label, icon, prefs.photoResolution == resolution) {
+                            prefs.photoResolution = resolution
+                            callback?.onPhotoResolutionChanged(resolution)
+                        }
+                    }
+                )
             }
             QuickActionType.MOTION_PHOTO -> {
                 prefs.motionPhotoEnabled = !prefs.motionPhotoEnabled
@@ -476,7 +680,7 @@ class KeyScreenController(
                 callback?.onQuickSettingChanged()
             }
             QuickActionType.FILTERS -> {
-                collapseQuickPanel()
+                closeTransientPanels(animate = false)
                 callback?.onOpenFilterMenu()
             }
             QuickActionType.SUPER_STEADY -> {
@@ -543,6 +747,7 @@ class KeyScreenController(
 
     fun toggleZoomSlider(show: Boolean) {
         if (isZoomSliderVisible == show) return
+        if (show) callback?.onPanelOpening(ActivePanelType.ZOOM_SLIDER)
         isZoomSliderVisible = show
         val offset = 12f * context.resources.displayMetrics.density
 
@@ -600,6 +805,7 @@ class KeyScreenController(
     }
 
     fun bindHardwareProfile(profile: CameraHardwareProfile) {
+        currentProfile = profile
         activeCameraId = profile.cameraId
         minZoomLimit = profile.zoomRange.lower
         maxZoomLimit = profile.zoomRange.upper.coerceAtLeast(1.0f)
@@ -734,6 +940,52 @@ class KeyScreenController(
             holder.image.setImageResource(item.iconRes)
             holder.image.isSelected = item.active
             holder.label.text = ""
+            holder.itemView.contentDescription = item.label
+            holder.itemView.setOnClickListener { onClick(item) }
+        }
+
+        override fun getItemCount(): Int = items.size
+    }
+
+    private inner class QuickSubAdapter(
+        private val items: List<QuickSubOption>,
+        private val onClick: (QuickSubOption) -> Unit,
+    ) : RecyclerView.Adapter<QuickSubAdapter.VH>() {
+        inner class VH(view: View) : RecyclerView.ViewHolder(view) {
+            val image: ImageView = view.findViewById(R.id.quick_setting_button_image)
+            val label: TextView = view.findViewById(R.id.indicator_button_text)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val item = LayoutInflater.from(parent.context)
+                .inflate(R.layout.key_screen_quick_setting_button, parent, false)
+            return VH(item)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val item = items[position]
+            val params = holder.itemView.layoutParams
+            val density = context.resources.displayMetrics.density
+            if (item.iconRes != 0) {
+                holder.image.visibility = View.VISIBLE
+                holder.image.setImageResource(item.iconRes)
+                holder.image.isSelected = item.selected
+                holder.label.visibility = View.INVISIBLE
+                params.width = context.resources.getDimensionPixelSize(R.dimen.quick_setting_item_size)
+            } else {
+                holder.image.visibility = View.INVISIBLE
+                holder.label.visibility = View.VISIBLE
+                holder.label.text = item.label
+                holder.label.setTextColor(
+                    ContextCompat.getColor(
+                        context,
+                        if (item.selected) R.color.pro_button_text_active else R.color.default_text_color
+                    )
+                )
+                holder.label.setPadding((18f * density).toInt(), 0, (18f * density).toInt(), 0)
+                params.width = ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+            holder.itemView.layoutParams = params
             holder.itemView.contentDescription = item.label
             holder.itemView.setOnClickListener { onClick(item) }
         }

@@ -39,6 +39,7 @@ class MoreAndMenuController(
         fun onVideoQualityUpdated(resolution: VideoResolution, fps: VideoFps)
         fun onPhotoResolutionUpdated(resolution: PhotoResolution)
         fun onFilterSelected(filter: FilterPreset)
+        fun onPanelOpening(panel: ActivePanelType)
         fun onMenuClosed()
     }
 
@@ -52,6 +53,20 @@ class MoreAndMenuController(
         activeMenuView?.animate()?.cancel()
         menuLayer.removeAllViews()
         activeMenuView = null
+    }
+
+    private fun beginMenu() {
+        callback?.onPanelOpening(ActivePanelType.MENU_LAYER)
+        clearMenuContainer()
+    }
+
+    fun dismissMenuImmediately() {
+        activeMenuView?.animate()?.cancel()
+        menuLayer.animate().cancel()
+        menuLayer.removeAllViews()
+        activeMenuView = null
+        menuLayer.visibility = View.GONE
+        isMenuShowing = false
     }
 
     private fun animateMenuIn(view: View) {
@@ -98,7 +113,7 @@ class MoreAndMenuController(
     }
 
     fun showMoreModes() {
-        clearMenuContainer()
+        beginMenu()
         val view = LayoutInflater.from(context)
             .inflate(R.layout.menu_shooting_mode_chooser_layout, menuLayer, false)
         (view.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
@@ -210,7 +225,7 @@ class MoreAndMenuController(
     }
 
     fun showVideoResolutionMenu(profile: CameraHardwareProfile?) {
-        clearMenuContainer()
+        beginMenu()
         val view = LayoutInflater.from(context)
             .inflate(R.layout.menu_video_resolution_chooser_menu, menuLayer, false)
         menuLayer.addView(view)
@@ -223,42 +238,42 @@ class MoreAndMenuController(
         val sizeList = view.findViewById<RecyclerView>(R.id.size_list)
         val fpsList = view.findViewById<RecyclerView>(R.id.fps_list)
         val desc = view.findViewById<TextView>(R.id.video_description)
-
         sizeList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
         fpsList?.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
 
-        val supportedSizes = VideoResolution.entries.filter { res ->
-            profile?.videoSizes?.any { it.width >= res.width && it.height >= res.height }
-                ?: (res != VideoResolution.UHD_8K)
+        val supportedSizes = VideoResolution.entries.filter { resolution ->
+            profile?.videoSizes?.any { it.width >= resolution.width && it.height >= resolution.height }
+                ?: (resolution != VideoResolution.UHD_8K)
         }
-        val supportedFps = listOf(VideoFps.FPS_24, VideoFps.FPS_30, VideoFps.FPS_60).filter { f ->
-            profile?.supportedFpsRanges?.let { CameraStreamSizeSelector.supportsFps(it, f.fps) } ?: (f != VideoFps.FPS_60)
+        val supportedFps = listOf(VideoFps.FPS_24, VideoFps.FPS_30, VideoFps.FPS_60).filter { option ->
+            profile?.supportedFpsRanges?.let {
+                CameraStreamSizeSelector.supportsFps(it, option.fps)
+            } ?: (option != VideoFps.FPS_60)
         }
 
-        fun updateSummary() {
+        fun bindAdapters() {
             desc?.text = "${prefs.videoResolution.width}x${prefs.videoResolution.height} @ ${prefs.videoFps.label} fps"
+            sizeList?.adapter = SimplePillAdapter(
+                supportedSizes.map { it.shortLabel to (it == prefs.videoResolution) }
+            ) { index ->
+                prefs.videoResolution = supportedSizes[index]
+                callback?.onVideoQualityUpdated(prefs.videoResolution, prefs.videoFps)
+                bindAdapters()
+            }
+            fpsList?.adapter = SimplePillAdapter(
+                supportedFps.map { it.label to (it == prefs.videoFps) }
+            ) { index ->
+                prefs.videoFps = supportedFps[index]
+                callback?.onVideoQualityUpdated(prefs.videoResolution, prefs.videoFps)
+                bindAdapters()
+            }
         }
-
-        sizeList?.adapter = SimplePillAdapter(
-            supportedSizes.map { it.shortLabel to (it == prefs.videoResolution) }
-        ) { idx ->
-            prefs.videoResolution = supportedSizes[idx]
-            callback?.onVideoQualityUpdated(prefs.videoResolution, prefs.videoFps)
-            showVideoResolutionMenu(profile)
-        }
-
-        fpsList?.adapter = SimplePillAdapter(
-            supportedFps.map { it.label to (it == prefs.videoFps) }
-        ) { idx ->
-            prefs.videoFps = supportedFps[idx]
-            callback?.onVideoQualityUpdated(prefs.videoResolution, prefs.videoFps)
-            showVideoResolutionMenu(profile)
-        }
-        updateSummary()
+        bindAdapters()
+        view.setOnClickListener { closeMenu() }
     }
 
     fun showPhotoResolutionMenu(profile: CameraHardwareProfile?) {
-        clearMenuContainer()
+        beginMenu()
         val view = LayoutInflater.from(context)
             .inflate(R.layout.menu_video_resolution_chooser_menu, menuLayer, false)
         menuLayer.addView(view)
@@ -295,22 +310,22 @@ class MoreAndMenuController(
             }
         }
 
-        fun updateSummary() {
+        fun bindAdapter() {
             desc?.text = "Photo output: ${label(prefs.photoResolution)}"
+            sizeList?.adapter = SimplePillAdapter(
+                supported.map { label(it) to (it == prefs.photoResolution) }
+            ) { index ->
+                prefs.photoResolution = supported[index]
+                callback?.onPhotoResolutionUpdated(prefs.photoResolution)
+                bindAdapter()
+            }
         }
-
-        sizeList?.adapter = SimplePillAdapter(
-            supported.map { label(it) to (it == prefs.photoResolution) }
-        ) { idx ->
-            prefs.photoResolution = supported[idx]
-            callback?.onPhotoResolutionUpdated(prefs.photoResolution)
-            showPhotoResolutionMenu(profile)
-        }
-        updateSummary()
+        bindAdapter()
+        view.setOnClickListener { closeMenu() }
     }
 
     fun showFilterMenu() {
-        clearMenuContainer()
+        beginMenu()
         val view = LayoutInflater.from(context)
             .inflate(R.layout.menu_effects_filter_list, menuLayer, false)
         menuLayer.addView(view)

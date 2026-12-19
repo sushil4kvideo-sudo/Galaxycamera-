@@ -31,6 +31,7 @@ import com.sec.android.app.camera.setting.aboutpage.AboutCameraActivity
 import com.sec.android.app.camera.setting.aboutpage.PermissionsActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -311,6 +312,60 @@ class SamsungCameraRobolectricTest {
         entry.performClick()
         assertEquals("Quick settings actions must become visible", View.VISIBLE, options.visibility)
         assertEquals("Close control must become visible with the actions", View.VISIBLE, close.visibility)
+    }
+
+    @Test
+    fun `quick settings Flash opens its native in-tray options list`() {
+        val activity = buildRunningCameraActivity()
+        val entry = activity.findViewById<View>(R.id.quick_setting_entry_button)
+        val mainList = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.quick_setting_main_list)
+        val subList = activity.findViewById<View>(R.id.quick_setting_sub_list)
+        val trayBackground = activity.findViewById<View>(R.id.quick_setting_list_background)
+
+        entry.performClick()
+        assertEquals(View.VISIBLE, mainList.visibility)
+        assertNotNull("Six-dot tray should retain its Samsung background", trayBackground.background)
+
+        val adapter = mainList.adapter ?: throw AssertionError("Quick settings adapter is missing")
+        val holder = adapter.createViewHolder(mainList, 0)
+        adapter.bindViewHolder(holder, 1) // Flash is the second photo quick action.
+        holder.itemView.performClick()
+
+        assertEquals("Flash choices should open inside the tray", View.VISIBLE, subList.visibility)
+    }
+
+    @Test
+    fun `opening Filter closes the expanded quick tray`() {
+        val activity = buildRunningCameraActivity()
+        val entry = activity.findViewById<View>(R.id.quick_setting_entry_button)
+        val recycler = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.quick_setting_main_list)
+        entry.performClick()
+
+        val adapter = recycler.adapter ?: throw AssertionError("Quick settings adapter is missing")
+        val holder = adapter.createViewHolder(recycler, 0)
+        adapter.bindViewHolder(holder, 6) // Settings, flash, timer, ratio, photo size, motion, filters.
+        holder.itemView.performClick()
+
+        assertEquals("A new panel must close the quick tray", View.INVISIBLE, recycler.visibility)
+        assertNotNull("Filter menu should open", activity.findViewById<View>(R.id.filter_list))
+    }
+
+    @Test
+    fun `changing video quality keeps the current floating menu root`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val menuLayer = MenuLayerView(context)
+        val controller = MoreAndMenuController(menuLayer.context, menuLayer, CameraPreferences(context))
+        controller.showVideoResolutionMenu(null)
+        val originalRoot = menuLayer.getChildAt(0)
+
+        val sizeList = menuLayer.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.size_list)
+        val adapter = sizeList.adapter ?: throw AssertionError("Video resolution adapter is missing")
+        val holder = adapter.createViewHolder(sizeList, 0)
+        adapter.bindViewHolder(holder, 1)
+        holder.itemView.performClick()
+
+        assertSame("Pill selection must not recreate the menu root", originalRoot, menuLayer.getChildAt(0))
+        assertEquals(1, menuLayer.childCount)
     }
 
     @Test
