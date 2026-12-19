@@ -337,7 +337,7 @@ class SamsungCameraRobolectricTest {
 
         assertEquals(1, menuLayer.childCount)
         assertEquals(View.VISIBLE, menuLayer.visibility)
-        assertEquals(1, menuLayer.findViewById<RecyclerView>(R.id.size_list)?.adapter?.itemCount)
+        assertEquals(1, menuLayer.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.size_list)?.adapter?.itemCount)
         assertEquals(View.GONE, menuLayer.findViewById<View>(R.id.video_speed)?.visibility)
         assertEquals(View.GONE, menuLayer.findViewById<View>(R.id.video_speed_item)?.visibility)
     }
